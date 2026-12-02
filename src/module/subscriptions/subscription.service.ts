@@ -21,6 +21,8 @@ import {
   UserSubscriptionStatus,
   OrganizationSubscriptionFeatureKey,
   PlatformSubscriptionFeatureKey,
+  PlatformPlanLimit,
+  OrganizationPlanLimit,
 } from 'src/config/enum';
 import { IOrganization } from 'src/interfaces/organization.interfaces';
 import {
@@ -53,7 +55,12 @@ export class SubscriptionService {
       if (organization.role !== UserRole.ADMIN) {
         throw new ForbiddenException('Access denied');
       }
-
+      const activePlatformCount = await this.subscriptionrepository.countActivePlatformPlans();
+      if(activePlatformCount >= PlatformPlanLimit.MAX_ACTIVE_PLANS){
+        throw new BadRequestException(
+        `Maximum active platform plans limit (${PlatformPlanLimit.MAX_ACTIVE_PLANS}) reached`,
+       );
+      }
       return await this.subscriptionrepository.createPlatformPlan(input);
     } catch (err) {
       throw err;
@@ -129,6 +136,14 @@ export class SubscriptionService {
         throw new ForbiddenException('Access denied');
       }
       input.organization_id = organization.org_id;
+    const activeCount =
+      await this.subscriptionrepository.countActiveOrganizationPlans(input.organization_id);
+
+    if (activeCount >= OrganizationPlanLimit.MAX_ACTIVE_PLANS) {
+      throw new BadRequestException(
+        `Maximum active organization plans limit (${OrganizationPlanLimit.MAX_ACTIVE_PLANS}) reached`,
+      );
+    }
       return await this.subscriptionrepository.createOrganizationPlan(
         organization,
         input,
