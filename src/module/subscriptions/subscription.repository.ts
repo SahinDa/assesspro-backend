@@ -36,6 +36,13 @@ export class SubscriptionRepository {
     }
   }
 
+  async countActivePlatformPlans(): Promise<number> {
+  const planRepository = this.datasource.getRepository(PlatformPlan);
+  return planRepository.count({
+    where: { is_active: true },
+  });
+}
+
   async getAllPlatformPlans() {
     try {
       return await this.datasource
@@ -105,6 +112,16 @@ export class SubscriptionRepository {
       throw err;
     }
   }
+
+  async countActiveOrganizationPlans(orgId: string): Promise<number> {
+  return this.datasource
+    .getRepository(OrganizationPlan)
+    .createQueryBuilder('plan')
+    .where('plan.organization_id = :orgId', { orgId })
+    .andWhere('plan.is_active = :isActive', { isActive: true })
+    .getCount();
+}
+  
   async getAllOrganizationPlan(orgId: string) {
     try {
       return await this.datasource
