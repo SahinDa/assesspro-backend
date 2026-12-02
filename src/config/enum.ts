@@ -300,3 +300,10 @@ export enum NotificationFilterEnum {
   GLOBAL = 1,
   PERSONAL = 2,
 }
+export enum PlatformPlanLimit {
+  MAX_ACTIVE_PLANS = 3,
+}
+
+export enum OrganizationPlanLimit {
+  MAX_ACTIVE_PLANS = 3,
+}
