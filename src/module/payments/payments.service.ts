@@ -97,7 +97,7 @@ export class PaymentsService {
           userId: organization.user_id,
           planName: plan.name,
           planId: plan.plan_id,
-          organizationId: plan.org_id,
+          organizationId: plan.organization_id,
           amount: price,
           currency: plan.currency || 'INR',
           billingCycle: billingCycle as StudentBillingCycle,
