@@ -37,8 +37,8 @@ import * as crypto from 'crypto';
 @Injectable()
 export class PaymentsService {
   private razorpay = new Razorpay({
-    key_id: process.env.RAZORPAY_KEY_ID,
-    key_secret: process.env.RAZORPAY_KEY_SECRET,
+    key_id: process.env.RAZORPAY_KEY_ID?.trim(),
+    key_secret: process.env.RAZORPAY_KEY_SECRET?.trim(),
   });
   constructor(
     private readonly paymentrepository: PaymentsRepository,
@@ -78,7 +78,7 @@ export class PaymentsService {
         currency: plan.currency || 'INR',
         receipt: `receipt_${Date.now()}`,
       });
-
+      
       if (organization.role === UserRole.ORGANIZATION) {
         await this.paymentrepository.createOrderForOrganization({
           orgId: organization.org_id,
@@ -111,7 +111,14 @@ export class PaymentsService {
       // 6. Return the order object to the frontend
       return razorpayOrder;
     } catch (err) {
-      throw err;
+      console.error('CREATE_ORDER_ERROR:', err);
+      const detail =
+        err?.error?.description ||
+        err?.detail ||
+        err?.message ||
+        JSON.stringify(err);
+      throw new InternalServerErrorException(`createOrder failed: ${detail}`);
+     // throw err;
     }
   }
 
