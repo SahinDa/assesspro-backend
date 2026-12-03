@@ -37,8 +37,8 @@ import * as crypto from 'crypto';
 @Injectable()
 export class PaymentsService {
   private razorpay = new Razorpay({
-    key_id: process.env.RAZORPAY_KEY_ID?.trim(),
-    key_secret: process.env.RAZORPAY_KEY_SECRET?.trim(),
+    key_id: process.env.RAZORPAY_KEY_ID,
+    key_secret: process.env.RAZORPAY_KEY_SECRET,
   });
   constructor(
     private readonly paymentrepository: PaymentsRepository,
@@ -57,9 +57,15 @@ export class PaymentsService {
           planId,
         );
       } else if (organization.role === UserRole.STUDENT) {
+        if (!input.orgId) {
+          throw new BadRequestException(
+            'Organization ID (orgId) is required for student plan checkout',
+          );
+        }
         plan = await this.subscriptionservice.getOrganizationPlanById(
           organization,
           planId,
+          input.orgId,
         );
       }
       const price = plan.pricing[billingCycle];
@@ -111,14 +117,7 @@ export class PaymentsService {
       // 6. Return the order object to the frontend
       return razorpayOrder;
     } catch (err) {
-      console.error('CREATE_ORDER_ERROR:', err);
-      const detail =
-        err?.error?.description ||
-        err?.detail ||
-        err?.message ||
-        JSON.stringify(err);
-      throw new InternalServerErrorException(`createOrder failed: ${detail}`);
-     // throw err;
+      throw err;
     }
   }
 
