@@ -361,7 +361,7 @@ export class SubscriptionService {
       } else {
         // --- FIRST-TIME BUYER ---
         const newSubscription =
-          this.subscriptionrepository.upsertOrganizationSubscription({
+          await this.subscriptionrepository.upsertOrganizationSubscription({
             organization_id: transactionRecord.organization_id,
             transaction_id: transactionRecord.transaction_id,
             plan_name: transactionRecord.plan_name,
