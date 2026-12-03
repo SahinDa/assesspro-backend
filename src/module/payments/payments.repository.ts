@@ -116,7 +116,7 @@ export class PaymentsRepository {
         .getRepository(OrganizationTransaction)
         .createQueryBuilder('ot')
         .where('ot.transaction_id = :transactionId', { transactionId })
-        .andWhere('ot.status  = : status ', {
+        .andWhere('ot.status  = :status ', {
           status: OrgTransactionStatus.Success,
         })
         .getOne();
