@@ -265,11 +265,14 @@ export class SubscriptionRepository {
           gateway_subscription_id: input.gateway_subscription_id || null,
           features: input.features,
         },
-        ['user_id'], // Triggers an update if user_id already exists
+        ['user_id', 'organization_id'], // Triggers an update if user_id already exists
       );
 
       return await repo.findOne({
-        where: { user_id: input.user_id },
+        where: {
+          user_id: input.user_id,
+          organization_id: input.organization_id,
+        },
       });
     } catch (err) {
       throw err;
