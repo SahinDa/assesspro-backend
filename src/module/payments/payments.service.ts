@@ -82,7 +82,7 @@ export class PaymentsService {
       if (organization.role === UserRole.ORGANIZATION) {
         await this.paymentrepository.createOrderForOrganization({
           orgId: organization.org_id,
-          planName: plan.plan_name,
+          planName: plan.name,
           planId: plan.plan_id,
           features: plan.features,
           amount: price,
@@ -95,7 +95,7 @@ export class PaymentsService {
       } else if (organization.role === UserRole.STUDENT) {
         await this.paymentrepository.createOrderForStudent({
           userId: organization.user_id,
-          planName: plan.plan_name,
+          planName: plan.name,
           planId: plan.plan_id,
           organizationId: plan.org_id,
           amount: price,
