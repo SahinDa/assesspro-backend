@@ -22,6 +22,10 @@ export class CreateOrderDto {
   @IsNumber()
   @IsEnum({ ...OrgBillingCycle, ...StudentBillingCycle })
   billingCycle: OrgBillingCycle | StudentBillingCycle;
+
+  @IsUUID()
+  @IsOptional()
+  orgId?: string;
 }
 
 export class VerifyPaymentDto {
