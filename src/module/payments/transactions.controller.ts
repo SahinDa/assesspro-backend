@@ -5,6 +5,7 @@ import { UserRole } from 'src/config/enum';
 import { Roles } from 'src/decorators/role.decorator';
 import { Organization } from 'src/decorators/organization.decorator';
 import { IOrganization } from 'src/interfaces/organization.interfaces';
+import { PaginationQueryDto } from './dto/transaction-query.dto';
 
 @Controller('transactions')
 @UseGuards(RoleGuard)
@@ -18,8 +19,10 @@ export class TransactionsController {
   // 1. Get all transactions across ALL organizations
   @Get('/platform/all')
   @Roles(UserRole.ADMIN)
-  async getAllOrganizationsTransactions() {
-    return await this.paymentsservice.getAllPlatformTransactions();
+  async getAllOrganizationsTransactions(
+    @Query() pagination: PaginationQueryDto,
+  ) {
+    return await this.paymentsservice.getAllPlatformTransactions(pagination);
   }
 
   // 2. Get all transactions for ONE specific organization
@@ -27,11 +30,13 @@ export class TransactionsController {
   @Roles(UserRole.ADMIN, UserRole.ORGANIZATION)
   async getOneOrganizationAllTransactions(
     @Param('orgId') orgId: string,
+    @Query() pagination: PaginationQueryDto,
     @Organization() organization: IOrganization,
   ) {
     return await this.paymentsservice.getPlatformTransactionsByOrgId(
       orgId,
       organization,
+      pagination,
     );
   }
 
@@ -59,11 +64,13 @@ export class TransactionsController {
   @Roles(UserRole.ADMIN, UserRole.ORGANIZATION)
   async getOrganizationStudentsTransactions(
     @Query('orgId') orgId: string,
+    @Query() pagination: PaginationQueryDto,
     @Organization() organization: IOrganization,
   ) {
     return await this.paymentsservice.getOrganizationStudentsTransactions(
       orgId,
       organization,
+      pagination,
     );
   }
 
@@ -91,11 +98,13 @@ export class TransactionsController {
     @Query('userId') userId: string,
     @Query('orgId') orgId: string,
     @Organization() organization: IOrganization,
+    @Query() pagination: PaginationQueryDto,
   ) {
     return await this.paymentsservice.getOneStudentAllTransactions(
       userId,
       orgId,
       organization,
+      pagination,
     );
   }
 }
