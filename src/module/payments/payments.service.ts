@@ -11,6 +11,7 @@ import {
 import { PaymentsRepository } from './payments.repository';
 import { SubscriptionService } from '../subscriptions/subscription.service';
 import { IOrganization } from 'src/interfaces/organization.interfaces';
+import { PaginationQueryDto } from './dto/transaction-query.dto';
 import {
   CreateOrderDto,
   MarkPaymentFailedDto,
@@ -416,9 +417,16 @@ export class PaymentsService {
 
   //Transaction
 
-  async getAllPlatformTransactions() {
+  async getAllPlatformTransactions(
+    pagination: PaginationQueryDto
+  ) {
     try {
-      return this.paymentrepository.getAllPlatformTransactions();
+      const limit = pagination?.limit ?? 10;
+      const offset = pagination?.offset ?? 0;
+      return this.paymentrepository.getAllPlatformTransactions(
+        limit,
+        offset,
+      );
     } catch (err) {
       throw err;
     }
@@ -426,12 +434,19 @@ export class PaymentsService {
   async getPlatformTransactionsByOrgId(
     orgId: string,
     organization: IOrganization,
+    pagination: PaginationQueryDto,
   ) {
     try {
       if (organization.role == UserRole.ORGANIZATION) {
         orgId = organization.org_id;
       }
-      return await this.paymentrepository.getPlatformTransactionsByOrgId(orgId);
+      const limit = pagination?.limit ?? 10;
+      const offset = pagination?.offset ?? 0;
+      return await this.paymentrepository.getPlatformTransactionsByOrgId(
+        orgId,
+        limit,
+        offset,
+      );
     } catch (err) {
       throw err;
     }
@@ -458,13 +473,21 @@ export class PaymentsService {
   async getOrganizationStudentsTransactions(
     orgId: string,
     organization: IOrganization,
+    pagination: PaginationQueryDto,
   ) {
     try {
       if (organization.role === UserRole.ORGANIZATION) {
         orgId = organization.org_id;
       }
 
-      return await this.paymentrepository.findStudentTransactionsByOrgId(orgId);
+      const limit = pagination?.limit ?? 10;
+      const offset = pagination?.offset ?? 0;
+      
+      return await this.paymentrepository.findStudentTransactionsByOrgId(
+        orgId,
+        limit,
+        offset,
+      );
     } catch (err) {
       if (err instanceof ForbiddenException) throw err;
       throw new InternalServerErrorException(
@@ -533,6 +556,7 @@ export class PaymentsService {
     userId: string,
     orgId: string,
     organization: IOrganization,
+    pagination: PaginationQueryDto,
   ) {
     try {
       // 1. If an Organization is logged in, lock the orgId and ensure a studentId was provided
@@ -562,12 +586,17 @@ export class PaymentsService {
         throw new ForbiddenException('Unauthorized access.');
       }
 
+      const limit = pagination?.limit ?? 10;
+      const offset = pagination?.offset ?? 0;
       return await this.paymentrepository.findStudentTransactionsByUserId(
         orgId,
         userId,
+        limit,
+        offset,
       );
     } catch (err) {
-      if (err instanceof ForbiddenException) throw err;
+      if (err instanceof ForbiddenException || err instanceof BadRequestException)
+        throw err;
       throw new InternalServerErrorException(
         'Failed to fetch transactions for student',
       );
