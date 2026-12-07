@@ -15,6 +15,7 @@ import {
   StudentTransactionStatus,
 } from 'src/config/enum';
 import { StudentTransaction } from './entities/studenttransaction.entity';
+import { PaginatedResult } from './interface/pagination.interface';
 
 @Injectable()
 export class PaymentsRepository {
@@ -176,13 +177,25 @@ export class PaymentsRepository {
     return await repo.save(transaction);
   }
 
-  async getAllPlatformTransactions() {
+  async getAllPlatformTransactions(
+    limit = 10,
+    offset = 0,
+  ): Promise<PaginatedResult<OrganizationTransaction>> {
     try {
-      return await this.datasource
+      const [items, total] =  await this.datasource
         .getRepository(OrganizationTransaction)
         .createQueryBuilder('ot')
         .orderBy('ot.created_at', 'DESC')
-        .getMany();
+        .take(limit)
+        .skip(offset)
+        .getManyAndCount();
+      return {
+        items,
+        total,
+        limit,
+        offset,
+        hasMore: offset + items.length < total,
+      };
     } catch (err) {
       throw new InternalServerErrorException(
         'Failed to fetch platform transactions',
@@ -192,14 +205,26 @@ export class PaymentsRepository {
 
   async getPlatformTransactionsByOrgId(
     orgId: string,
-  ): Promise<OrganizationTransaction[]> {
+    limit = 10,
+    offset = 0,
+  ): Promise<PaginatedResult<OrganizationTransaction>> {
     try {
-      return await this.datasource
+     const [items, total] = await this.datasource
         .getRepository(OrganizationTransaction)
         .createQueryBuilder('ot')
         .where('ot.organization_id = :orgId', { orgId })
         .orderBy('ot.created_at', 'DESC')
-        .getMany();
+        .take(limit)
+        .skip(offset)
+        .getManyAndCount();
+
+      return {
+        items,
+        total,
+        limit,
+        offset,
+        hasMore: offset + items.length < total,
+      };
     } catch (err) {
       throw new InternalServerErrorException(
         'Failed to fetch organization platform transactions',
@@ -224,26 +249,50 @@ export class PaymentsRepository {
 
   async findStudentTransactionsByOrgId(
     orgId: string,
-  ): Promise<StudentTransaction[]> {
-    return await this.datasource
+    limit = 10,
+    offset = 0,
+  ): Promise<PaginatedResult<StudentTransaction>> {
+    const [items, total] = await this.datasource
       .getRepository(StudentTransaction)
       .createQueryBuilder('st')
       .where('st.organization_id = :orgId', { orgId })
       .orderBy('st.created_at', 'DESC')
-      .getMany();
+      .take(limit)
+      .skip(offset)
+      .getManyAndCount();
+
+    return {
+      items,
+      total,
+      limit,
+      offset,
+      hasMore: offset + items.length < total,
+    };
   }
 
   async findStudentTransactionsByUserId(
     orgId: string,
     userId: string,
-  ): Promise<StudentTransaction[]> {
-    return await this.datasource
+    limit = 10,
+    offset = 0,
+  ): Promise<PaginatedResult<StudentTransaction>> {
+    const [items, total] = await this.datasource
       .getRepository(StudentTransaction)
       .createQueryBuilder('st')
       .where('st.organization_id = :orgId', { orgId })
       .andWhere('st.user_id = :userId', { userId })
       .orderBy('st.created_at', 'DESC')
-      .getMany();
+      .take(limit)
+      .skip(offset)
+      .getManyAndCount();
+
+    return {
+      items,
+      total,
+      limit,
+      offset,
+      hasMore: offset + items.length < total,
+    };
   }
 
   async findSingleStudentTransaction(
