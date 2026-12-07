@@ -132,7 +132,7 @@ export class PaymentsRepository {
         .getRepository(StudentTransaction)
         .createQueryBuilder('st')
         .where('st.transaction_id = :transactionId', { transactionId })
-        .andWhere('st.status  = : status ', {
+        .andWhere('st.status  = :status ', {
           status: StudentTransactionStatus.Success,
         })
         .getOne();
