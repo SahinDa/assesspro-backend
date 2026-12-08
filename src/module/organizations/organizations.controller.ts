@@ -54,9 +54,8 @@ export class OrganizationsController {
   @Roles(UserRole.ADMIN)
   async getAllOrganizations(
     @Query('status') status?: string,
-    @Query('isdeleted') isdeleted?: boolean,
   ) {
-    return this.organizationsservice.getAllOrganizations(status, isdeleted);
+    return this.organizationsservice.getAllOrganizations(status);
   }
 
   @Get('')
