@@ -103,8 +103,8 @@ export class OrganizationsService {
     }
   }
 async getAllOrganizations(
-  limit = 10,
-  offset = 0,
+  limit: number = 10,
+  offset: number = 0,
   search?: string,
   status?: number,
 ) {
