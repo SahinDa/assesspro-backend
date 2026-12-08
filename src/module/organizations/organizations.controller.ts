@@ -53,9 +53,17 @@ export class OrganizationsController {
   @Get('/admin/list')
   @Roles(UserRole.ADMIN)
   async getAllOrganizations(
-    @Query('status') status?: string,
+  @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit = 10,
+  @Query('offset', new DefaultValuePipe(0), ParseIntPipe) offset = 0,
+  @Query('search') search?: string,
+  @Query('status', new ParseIntPipe({ optional: true })) status?: number,
   ) {
-    return this.organizationsservice.getAllOrganizations(status);
+    return this.organizationsservice.getAllOrganizations(
+    Math.min(Math.max(limit, 1), 100),
+    Math.max(offset, 0),
+    search,
+    status,
+  );
   }
 
   @Get('')
