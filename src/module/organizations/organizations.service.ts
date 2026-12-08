@@ -102,11 +102,10 @@ export class OrganizationsService {
       return null;
     }
   }
-  async getAllOrganizations(status?: string, isdeleted?: boolean) {
+  async getAllOrganizations(status?: string) {
     try {
       return this.organizationsrepository.getAllOrganizations(
         status,
-        isdeleted,
       );
     } catch (err) {
       throw err;
