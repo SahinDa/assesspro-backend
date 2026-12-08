@@ -5,6 +5,8 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  ParseIntPipe,
+  DefaultValuePipe,
   Patch,
   Post,
   Query,
