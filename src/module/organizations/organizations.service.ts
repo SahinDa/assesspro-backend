@@ -102,15 +102,19 @@ export class OrganizationsService {
       return null;
     }
   }
-  async getAllOrganizations(status?: string) {
-    try {
-      return this.organizationsrepository.getAllOrganizations(
-        status,
-      );
-    } catch (err) {
-      throw err;
-    }
-  }
+async getAllOrganizations(
+  limit = 10,
+  offset = 0,
+  search?: string,
+  status?: number,
+) {
+  return this.organizationsrepository.getAllOrganizations(
+    limit,
+    offset,
+    search,
+    status,
+  );
+}
   async getOrganizations(organization: IOrganization, id?: string) {
     try {
       const orgId = id ?? organization.org_id;
