@@ -125,64 +125,67 @@ export class OrganizationsRepository {
   }
 
   async getAllOrganizations(
-    status?: string,
-    isdeleted?: boolean,
-  ): Promise<Organization[]> {
+  limit: number = 10,
+  offset: number = 0,
+  search?: string,
+  status?: number,
+  ) {
     try {
-      // 1 Step One: Run the query and use .getMany() to return an array of mappings
-      const filterDeleted = isdeleted !== undefined ? isdeleted : false;
 
       const query = this.dataSource
-        .getRepository(UserOrganization)
-        .createQueryBuilder('userOrg')
-        .innerJoin('userOrg.organization', 'org')
-        .innerJoin(User, 'user', 'user.user_id = userOrg.user_id')
-        .select([
-          'org.id AS id',
-          'org.name AS name',
-          'org.status AS status',
-          'org.created_at AS created_at',
-          'org.updated_at AS updated_at',
-          'user.user_id AS user_id',
-          'user.email AS email',
-          'user.firstname AS firstname',
-          'user.lastname AS lastname',
-          'user.profile_pic AS profile_pic',
-        ])
-        .where('userOrg.is_deleted = :filterDeleted', { filterDeleted });
+      .getRepository(UserOrganization)
+      .createQueryBuilder('userOrg')
+      .innerJoin('userOrg.organization', 'org')
+      .innerJoin(User, 'user', 'user.user_id = userOrg.user_id')
+      .where('user.role = :orgUserRole', {
+        orgUserRole: UserRole.ORGANIZATION,
+      });
 
-      //  Handle Comma-Separated Status Strings
-      if (status !== undefined && status !== null && status.trim() !== '') {
-        // Step A: Split "0,1" into an array of strings: ["0", "1"]
-        const stringArray = status.split(',');
+      if (status !== undefined && status in OrganizationStatus) {
+      query.andWhere('org.status = :status', { status });
+    } else {
+      query.andWhere('org.status != :deletedStatus', {
+        deletedStatus: OrganizationStatus.DELETED,
+      });
+    }
 
-        // Step B: Convert each string to a Base-10 integer and filter out any invalid entries
-        const parsedStatuses = stringArray
-          .map((str) => parseInt(str.trim(), 10))
-          .filter((num) => !isNaN(num) && num in OrganizationStatus);
-
-        // Step C: If we have valid numbers left, use SQL 'IN' operator
-        if (parsedStatuses.length > 0) {
-          query.andWhere('org.status IN (:...parsedStatuses)', {
-            parsedStatuses,
-          });
-        }
-      }
-
-      const organizations = await query.getRawMany();
-
-      // 2️  Step Two: Guard against an empty database table
-      if (!organizations || organizations.length === 0) {
-        return [];
-      }
-
-      return organizations;
+      if (search && search.trim() !== '') {
+      query.andWhere(
+        '(org.name ILIKE :search OR user.email ILIKE :search)',
+        { search: `%${search.trim()}%` },
+      );
+    }
+      const total = await query.getCount();
+      const data = await query
+      .select([
+        'org.id AS id',
+        'org.name AS name',
+        'org.status AS status',
+        'org.created_at AS created_at',
+        'org.updated_at AS updated_at',
+        'user.user_id AS owner_id',
+        'user.email AS owner_email',
+        "TRIM(CONCAT(user.firstname, ' ', COALESCE(user.lastname, ''))) AS owner_name",
+        'user.profile_pic AS profile_pic',
+      ])
+      .orderBy('org.created_at', 'DESC')
+      .limit(limit)
+      .offset(offset)
+      .getRawMany();
+      
+    return {
+      data,
+      total,
+      limit,
+      offset,
+    };
+      
     } catch (dbError: any) {
       console.error(
         'Failed to resolve all administrative organization records:',
         dbError,
       );
-      return [];
+     throw dbError;
     }
   }
 
