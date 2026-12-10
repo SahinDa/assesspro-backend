@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { Organization } from './entities/organization.entity';
 import { UserOrganization } from '../users/entities/userorganization.entity';
 import {OrganizationTransaction } from '../payments/entities/organizationtransaction.entity';
+import { TestAttempt } from '../attempts/entities/testattempt.entity';
 import {
   JoinRequestStatus,
   OrganizationRole,
