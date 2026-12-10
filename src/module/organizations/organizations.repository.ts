@@ -1,10 +1,12 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Organization } from './entities/organization.entity';
 import { UserOrganization } from '../users/entities/userorganization.entity';
+import {OrganizationTransaction } from '../payments/entities/organizationtransaction.entity';
 import {
   JoinRequestStatus,
   OrganizationRole,
   OrganizationStatus,
+  OrgTransactionStatus,
   UserRole,
   OrgUserSearchType ,
 } from 'src/config/enum';
@@ -123,7 +125,169 @@ export class OrganizationsRepository {
       return null;
     }
   }
+ async getAdminOverview() {
+  try {
+    const startOfMonth = new Date();
+    startOfMonth.setDate(1);
+    startOfMonth.setHours(0, 0, 0, 0);
 
+    const [
+      activeOrgs,
+      onHoldOrgs,
+      totalStudents,
+      newStudentsThisMonth,
+      revenueStats,
+      completedAttempts,
+      attemptsThisMonth,
+      recentOrgsRaw,
+      recentTxRaw,
+    ] = await Promise.all([
+      // 1. Get all active organiztion count
+      this.dataSource
+      .getRepository(Organization)
+      .createQueryBuilder('org')
+      .where('org.status =:status', {status: OrganizationStatus.ACTIVE})
+      .getCount(),
+
+      // 2. Get all on Hold Organizaiton Count 
+       this.dataSource
+      .getRepository(Organization)
+      .createQueryBuilder('org')
+      .where('org.status =:status', {status: OrganizationStatus.ON_HOLD})
+      .getCount(),
+
+      // 3. Total Student 
+      this.dataSource
+      .getRepository(User)
+      .createQueryBuilder('us')
+      .where('us.role =:role',{role: UserRole.STUDENT })
+      .andWhere('us.is_deleted = :isDeleted', { isDeleted: false })
+      .getCount(),
+
+      // 4. New students this month
+      this.dataSource
+        .getRepository(User)
+        .createQueryBuilder('us')
+        .where('us.role = :role', { role: UserRole.STUDENT })
+        .andWhere('us.is_deleted = :isDeleted', { isDeleted: false })
+        .andWhere('us.created_at >= :startOfMonth', { startOfMonth })
+        .getCount(),
+      
+      // 5. Monthly Revenue (OrgTransactionStatus.Success = 2 only)
+       this.dataSource
+      .getRepository(OrganizationTransaction)
+      .createQueryBuilder('tx')
+      .select('COALESCE(SUM(tx.amount), 0)', 'totalRevenue')
+      .addSelect('COUNT(tx.transaction_id)', 'paidCount')
+      .where('tx.status = :status', { status: OrgTransactionStatus.Success })
+      .andWhere('tx.created_at >= :startOfMonth', { startOfMonth })
+      .getRawOne<{ totalRevenue: string; paidCount: string }>(),
+
+      // 6. Total completed attempts
+       this.dataSource
+       .getRepository(TestAttempt)
+       .createQueryBuilder('att')
+       .where('att.submitted_via IS NOT NULL')
+       .getCount(),
+
+     // 7. Completed attempts this month
+       this.dataSource
+       .getRepository(TestAttempt)
+       .createQueryBuilder('att')
+       .where('att.submitted_via IS NOT NULL')
+       .andWhere('att.end_time >= :startOfMonth', { startOfMonth })
+       .getCount(),
+
+     // 8. Latest 5 non-deleted organizations (sorted newest-first in SQL without duplicates)
+      this.dataSource
+        .getRepository(Organization)
+        .createQueryBuilder('org')
+        .leftJoin('org.userOrganizations', 'uo', 'uo.is_deleted = false')
+        .leftJoin('uo.user', 'us', 'us.is_deleted = false')
+        .where('org.status != :deletedStatus', {
+          deletedStatus: OrganizationStatus.DELETED,
+        })
+        .select([
+          'org.id AS "orgId"',
+          'org.name AS "name"',
+          'org.status AS "status"',
+          'org.created_at AS "createdAt"',
+          'MIN(us.email) AS "email"',
+        ])
+        .groupBy('org.id')
+        .orderBy('org.created_at', 'DESC')
+        .limit(5)
+        .getRawMany<{
+          orgId: string;
+          name: string;
+          status: OrganizationStatus;
+          createdAt: Date;
+          email: string | null;
+        }>(),
+
+      // 9. Latest 5 transactions across all 4 statuses
+      this.dataSource
+        .getRepository(OrganizationTransaction)
+        .createQueryBuilder('tx')
+        .leftJoin(Organization, 'org', 'org.id = tx.organization_id')
+        .select([
+          'tx.transaction_id AS "id"',
+          'org.name AS "payerName"',
+          'tx.plan_name AS "planName"',
+          'tx.amount AS "amount"',
+          'tx.status AS "status"',
+          'tx.created_at AS "createdAt"',
+        ])
+        .orderBy('tx.created_at', 'DESC')
+        .limit(5)
+        .getRawMany<{
+          id: string;
+          payerName: string | null;
+          planName: string;
+          amount: string | number;
+          status: OrgTransactionStatus;
+          createdAt: Date;
+        }>(),
+    ]);
+
+    return {
+      kpis: {
+        activeOrgs,
+        onHoldOrgs,
+        totalStudents,
+        newStudentsThisMonth,
+        monthlyRevenue: Number(revenueStats?.totalRevenue ?? 0),
+        paidTransactionsCount: Number(revenueStats?.paidCount ?? 0),
+        completedAttempts,
+        attemptsThisMonth,
+      },
+    recentOrgs: recentOrgsRaw.map((org) => ({
+        orgId: org.orgId,
+        name: org.name,
+        email: org.email ?? 'No email linked',
+        planName: 'Active Plan', // swap once joined with your active subscription table
+        status: org.status === OrganizationStatus.ON_HOLD ? 'ON_HOLD' : 'ACTIVE',
+      })),
+      recentTransactions: recentTxRaw.map((tx) => ({
+        id: tx.id,
+        payerName: tx.payerName ?? 'Unknown Org',
+        planName: tx.planName,
+        amount: Number(tx.amount),
+        status: tx.status,
+        createdAt: new Date(tx.createdAt).toLocaleDateString('en-IN', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        }),
+      })),
+    };   
+
+  }catch(err){
+    throw err;
+  }
+ } 
+
+     
   async getAllOrganizations(
   limit: number = 10,
   offset: number = 0,
