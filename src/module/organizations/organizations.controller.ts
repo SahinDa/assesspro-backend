@@ -68,6 +68,12 @@ export class OrganizationsController {
   );
   }
 
+  @Get('/admin/overview')
+  @Roles(UserRole.ADMIN) 
+  async getAdminOverview() {
+    return this.organizationsservice.getAdminOverview()
+  }
+
   @Get('')
   @Roles(UserRole.ADMIN, UserRole.ORGANIZATION)
   async getOranizations(
