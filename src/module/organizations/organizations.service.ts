@@ -108,12 +108,15 @@ async getAllOrganizations(
   search?: string,
   status?: number,
 ) {
-  return this.organizationsrepository.getAllOrganizations(
+  return  await this.organizationsrepository.getAllOrganizations(
     limit,
     offset,
     search,
     status,
   );
+}
+async getAdminOverview(){
+  return await this.organizationsrepository.getAdminOverview();
 }
   async getOrganizations(organization: IOrganization, id?: string) {
     try {
