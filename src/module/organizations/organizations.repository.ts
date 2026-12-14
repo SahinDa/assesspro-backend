@@ -337,8 +337,13 @@ async getOrgOverview(orgId: string) {
         .getRepository(TestSet)
         .createQueryBuilder('ts')
         .innerJoin(Test, 't', 't.test_id = ts.test_id')
+        .innerJoin(
+          UserOrganization,
+          'uo',
+          'uo.user_id = t.owner_id AND uo.org_id = :orgId AND uo.is_deleted = false',
+          { orgId },
+        )
         .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
-        .andWhere('t.owner_id = :orgId', { orgId })
         .andWhere('t.status = :testStatus', { testStatus: TestStatus.ACTIVE })
         .andWhere('ts.status = :setStatus', { setStatus: TestSetStatus.ACTIVE })
         .getCount(),
@@ -347,36 +352,43 @@ async getOrgOverview(orgId: string) {
       this.dataSource
         .getRepository(Test)
         .createQueryBuilder('t')
+        .innerJoin(
+          UserOrganization,
+          'uo',
+          'uo.user_id = t.owner_id AND uo.org_id = :orgId AND uo.is_deleted = false',
+          { orgId },
+        )
         .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
-        .andWhere('t.owner_id = :orgId', { orgId })
         .andWhere('t.status = :testStatus', { testStatus: TestStatus.ACTIVE })
         .getCount(),
 
       // 5. Cohort Avg Score % (last 30 days vs previous 30 days)
-      this.dataSource
+     this.dataSource
         .getRepository(TestAttempt)
         .createQueryBuilder('att')
+        .innerJoin(Test, 't', 't.test_id = att.test_id')
         .innerJoin(
           UserOrganization,
           'uo',
-          'uo.user_id = att.user_id AND uo.org_id = :orgId AND uo.is_deleted = false',
+          'uo.user_id = t.owner_id AND uo.org_id = :orgId AND uo.is_deleted = false',
           { orgId },
         )
-        .innerJoin(Test, 't', 't.test_id = att.test_id')
         .innerJoin(TestSet, 'ts', 'ts.set_id = att.set_id')
-        .where('att.submitted_via IS NOT NULL')
+        .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
+        .andWhere('att.submitted_via IS NOT NULL')
         .andWhere('(ts.total_questions * ts.positive_marking_value) > 0')
-        .andWhere(
-          '(t.owner_type = :adminOwner OR (t.owner_type = :orgOwner AND t.owner_id = :orgId))',
-          { adminOwner: OwnerType.ADMIN, orgOwner: OwnerType.ORGANIZATION, orgId },
+        .select(
+          'AVG(CASE WHEN att.end_time >= :thirtyDaysAgo THEN (att.score * 100.0) / (ts.total_questions * ts.positive_marking_value) END)',
+          'currentAvg',
         )
-        .select([
-          `AVG(CASE WHEN att.end_time >= :thirtyDaysAgo THEN (att.score * 100.0) / (ts.total_questions * ts.positive_marking_value) END) AS "currentAvg"`,
-          `AVG(CASE WHEN att.end_time >= :sixtyDaysAgo AND att.end_time < :thirtyDaysAgo THEN (att.score * 100.0) / (ts.total_questions * ts.positive_marking_value) END) AS "previousAvg"`,
-        ])
+        .addSelect(
+          'AVG(CASE WHEN att.end_time >= :sixtyDaysAgo AND att.end_time < :thirtyDaysAgo THEN (att.score * 100.0) / (ts.total_questions * ts.positive_marking_value) END)',
+          'previousAvg',
+        )
         .setParameter('thirtyDaysAgo', thirtyDaysAgo)
         .setParameter('sixtyDaysAgo', sixtyDaysAgo)
         .getRawOne<{ currentAvg: string | null; previousAvg: string | null }>(),
+       
 
       // 6. Active Modules & Engagement (top 5 by submission count)
       this.dataSource
