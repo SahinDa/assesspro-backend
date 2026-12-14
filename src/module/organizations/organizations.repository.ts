@@ -320,7 +320,7 @@ async getOrgOverview(orgId: string) {
           'us.is_deleted = :isDeleted AND us.role = :studentRole',
           { isDeleted: false, studentRole: UserRole.STUDENT },
         )
-        .where('uo.organization_id = :orgId', { orgId })
+        .where('uo.org_id = :orgId', { orgId })
         .andWhere('uo.is_deleted = :uoDeleted', { uoDeleted: false })
         .getCount(),
 
