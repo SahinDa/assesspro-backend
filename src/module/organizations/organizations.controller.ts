@@ -74,11 +74,11 @@ export class OrganizationsController {
     return this.organizationsservice.getAdminOverview()
   }
 
-  @Get(':orgId/overview')
+  @Get('overview')
   @Roles(UserRole.ADMIN, UserRole.ORGANIZATION)
   async getOrgOverview(
      @Organization() organization: IOrganization,
-    @Param('orgId', ParseUUIDPipe) orgId?: string
+    @Query('orgId', new ParseUUIDPipe({ optional: true })) orgId?: string,
   ) {
     return this.organizationsservice.getOrgOverview(organization,orgId);
   }
