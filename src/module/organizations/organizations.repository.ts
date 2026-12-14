@@ -352,7 +352,7 @@ async getOrgOverview(orgId: string) {
         .andWhere('t.status = :testStatus', { testStatus: TestStatus.ACTIVE })
         .getCount(),
 
-      // 5. Cohort Avg Score % (last 30 days vs previous 30 days)
+      // 5. Cohort Avg Score % (overall + last 30 days vs previous 30 days for delta)
       this.dataSource
         .getRepository(TestAttempt)
         .createQueryBuilder('att')
@@ -363,6 +363,10 @@ async getOrgOverview(orgId: string) {
         .andWhere('att.submitted_via IS NOT NULL')
         .andWhere('(ts.total_questions * ts.positive_marking_value) > 0')
         .select(
+          'AVG((att.score * 100.0) / (ts.total_questions * ts.positive_marking_value))',
+          'overallAvg',
+        )
+        .addSelect(
           'AVG(CASE WHEN att.end_time >= :thirtyDaysAgo THEN (att.score * 100.0) / (ts.total_questions * ts.positive_marking_value) END)',
           'currentAvg',
         )
@@ -372,7 +376,11 @@ async getOrgOverview(orgId: string) {
         )
         .setParameter('thirtyDaysAgo', thirtyDaysAgo)
         .setParameter('sixtyDaysAgo', sixtyDaysAgo)
-        .getRawOne<{ currentAvg: string | null; previousAvg: string | null }>(),
+        .getRawOne<{
+          overallAvg: string | null;
+          currentAvg: string | null;
+          previousAvg: string | null;
+        }>(),
        
 
       // 6. Active Modules & Engagement (top 5 by submission count)
@@ -518,11 +526,22 @@ async getOrgOverview(orgId: string) {
         )
       : 0;
 
-    const currentAvg = Number(cohortStatsRaw?.currentAvg ?? 0);
-    const previousAvg = Number(cohortStatsRaw?.previousAvg ?? 0);
-    const cohortAvgScore = Number(currentAvg.toFixed(1));
+    const overallAvg =
+      cohortStatsRaw?.overallAvg !== null && cohortStatsRaw?.overallAvg !== undefined
+        ? Math.max(0, Number(cohortStatsRaw.overallAvg))
+        : 0;
+    const currentAvg =
+      cohortStatsRaw?.currentAvg !== null && cohortStatsRaw?.currentAvg !== undefined
+        ? Math.max(0, Number(cohortStatsRaw.currentAvg))
+        : null;
+    const previousAvg =
+      cohortStatsRaw?.previousAvg !== null && cohortStatsRaw?.previousAvg !== undefined
+        ? Math.max(0, Number(cohortStatsRaw.previousAvg))
+        : null;
+
+    const cohortAvgScore = Number(overallAvg.toFixed(1));
     const cohortScoreDelta =
-      cohortStatsRaw?.previousAvg !== null
+      currentAvg !== null && previousAvg !== null
         ? Number((currentAvg - previousAvg).toFixed(1))
         : 0;
 
