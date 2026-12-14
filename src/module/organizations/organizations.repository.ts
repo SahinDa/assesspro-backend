@@ -311,7 +311,6 @@ async getOrgOverview(orgId: string) {
       liveAttemptsRaw,
     ] = await Promise.all([
       // 1. Active member seats used in this organization
-      // 1. Active student seats used in this organization
       this.dataSource
         .getRepository(UserOrganization)
         .createQueryBuilder('uo')
@@ -354,6 +353,7 @@ async getOrgOverview(orgId: string) {
 
       // 5. Cohort Avg Score % (last 30 days vs previous 30 days)
       // Max score per set = ts.total_questions * ts.positive_marking_value
+     // 5. Cohort Avg Score % (last 30 days vs previous 30 days)
       this.dataSource
         .getRepository(TestAttempt)
         .createQueryBuilder('att')
@@ -367,7 +367,8 @@ async getOrgOverview(orgId: string) {
           `AVG(CASE WHEN att.end_time >= :thirtyDaysAgo THEN (att.score * 100.0) / (ts.total_questions * ts.positive_marking_value) END) AS "currentAvg"`,
           `AVG(CASE WHEN att.end_time >= :sixtyDaysAgo AND att.end_time < :thirtyDaysAgo THEN (att.score * 100.0) / (ts.total_questions * ts.positive_marking_value) END) AS "previousAvg"`,
         ])
-        .setParameters({ thirtyDaysAgo, sixtyDaysAgo })
+        .setParameter('thirtyDaysAgo', thirtyDaysAgo)
+        .setParameter('sixtyDaysAgo', sixtyDaysAgo)
         .getRawOne<{ currentAvg: string | null; previousAvg: string | null }>(),
 
       // 6. Active Modules & Engagement (top 5 by submission count)
