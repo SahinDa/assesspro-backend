@@ -118,6 +118,20 @@ async getAllOrganizations(
 async getAdminOverview(){
   return await this.organizationsrepository.getAdminOverview();
 }
+  
+async getOrgOverview(organization: IOrganization, orgId?: string) {
+    const targetOrgId =
+      organization?.role === UserRole.ORGANIZATION
+        ? organization.org_id
+        : orgId;
+
+    if (!targetOrgId) {
+      throw new BadRequestException('Organization ID is required');
+    }
+
+    return await this.organizationsrepository.getOrgOverview(targetOrgId);
+  }
+  
   async getOrganizations(organization: IOrganization, id?: string) {
     try {
       const orgId = id ?? organization.org_id;
