@@ -287,7 +287,252 @@ export class OrganizationsRepository {
     throw err;
   }
  } 
+async getOrgOverview(orgId: string) {
+  try {
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
 
+    const [
+      usedSeats,
+      subscription,
+      publishedTestSets,
+      activeModulesCount,
+      cohortStatsRaw,
+      activeModulesRaw,
+      atRiskStudentsRaw,
+      liveAttemptsRaw,
+    ] = await Promise.all([
+      // 1. Active member seats used in this organization
+      this.dataSource
+        .getRepository(UserOrganization)
+        .createQueryBuilder('uo')
+        .innerJoin('uo.user', 'us', 'us.is_deleted = :isDeleted', { isDeleted: false })
+        .where('uo.organization_id = :orgId', { orgId })
+        .andWhere('uo.is_deleted = :uoDeleted', { uoDeleted: false })
+        .andWhere('uo.role = :memberRole', { memberRole: OrganizationRole.MEMBER })
+        .getCount(),
+
+      // 2. Active subscription for totalSeats (max_users), planName, and renewal days
+      this.dataSource
+        .getRepository(OrgSubscription)
+        .createQueryBuilder('sub')
+        .where('sub.organization_id = :orgId', { orgId })
+        .getOne(),
+
+      // 3. Total published TestSets across this organization's active tests
+      this.dataSource
+        .getRepository(TestSet)
+        .createQueryBuilder('ts')
+        .innerJoin('ts.test', 't')
+        .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
+        .andWhere('t.owner_id = :orgId', { orgId })
+        .andWhere('t.status = :testStatus', { testStatus: TestStatus.ACTIVE })
+        .andWhere('ts.status = :setStatus', { setStatus: TestSetStatus.ACTIVE })
+        .getCount(),
+
+      // 4. Active modules (Tests) owned by this organization
+      this.dataSource
+        .getRepository(Test)
+        .createQueryBuilder('t')
+        .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
+        .andWhere('t.owner_id = :orgId', { orgId })
+        .andWhere('t.status = :testStatus', { testStatus: TestStatus.ACTIVE })
+        .getCount(),
+
+      // 5. Cohort Avg Score % (last 30 days vs previous 30 days)
+      // Max score per set = ts.total_questions * ts.positive_marking_value
+      this.dataSource
+        .getRepository(TestAttempt)
+        .createQueryBuilder('att')
+        .innerJoin(Test, 't', 't.test_id = att.test_id')
+        .innerJoin(TestSet, 'ts', 'ts.set_id = att.set_id')
+        .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
+        .andWhere('t.owner_id = :orgId', { orgId })
+        .andWhere('att.submitted_via IS NOT NULL')
+        .andWhere('(ts.total_questions * ts.positive_marking_value) > 0')
+        .select([
+          `AVG(CASE WHEN att.end_time >= :thirtyDaysAgo THEN (att.score * 100.0) / (ts.total_questions * ts.positive_marking_value) END) AS "currentAvg"`,
+          `AVG(CASE WHEN att.end_time >= :sixtyDaysAgo AND att.end_time < :thirtyDaysAgo THEN (att.score * 100.0) / (ts.total_questions * ts.positive_marking_value) END) AS "previousAvg"`,
+        ])
+        .setParameters({ thirtyDaysAgo, sixtyDaysAgo })
+        .getRawOne<{ currentAvg: string | null; previousAvg: string | null }>(),
+
+      // 6. Active Modules & Engagement (top 5 by submission count)
+      this.dataSource
+        .getRepository(Test)
+        .createQueryBuilder('t')
+        .leftJoin(TestSet, 'ts', 'ts.test_id = t.test_id AND ts.status = :setStatus', {
+          setStatus: TestSetStatus.ACTIVE,
+        })
+        .leftJoin(
+          TestAttempt,
+          'att',
+          'att.set_id = ts.set_id AND att.submitted_via IS NOT NULL',
+        )
+        .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
+        .andWhere('t.owner_id = :orgId', { orgId })
+        .andWhere('t.status = :testStatus', { testStatus: TestStatus.ACTIVE })
+        .select([
+          't.test_id AS "id"',
+          't.name AS "title"',
+          'COUNT(DISTINCT ts.set_id) AS "testSetsCount"',
+          'COUNT(att.attempt_id) AS "submissionsCount"',
+          'COALESCE(AVG(CASE WHEN (ts.total_questions * ts.positive_marking_value) > 0 THEN (att.score * 100.0) / (ts.total_questions * ts.positive_marking_value) END), 0) AS "avgScorePercent"',
+        ])
+        .groupBy('t.test_id')
+        .addGroupBy('t.name')
+        .orderBy('"submissionsCount"', 'DESC')
+        .limit(5)
+        .getRawMany<{
+          id: string;
+          title: string;
+          testSetsCount: string;
+          submissionsCount: string;
+          avgScorePercent: string;
+        }>(),
+
+      // 7. At-Risk Outliers: latest 4 submitted attempts scoring < 40%
+      this.dataSource
+        .getRepository(TestAttempt)
+        .createQueryBuilder('att')
+        .innerJoin(Test, 't', 't.test_id = att.test_id')
+        .innerJoin(TestSet, 'ts', 'ts.set_id = att.set_id')
+        .innerJoin(User, 'us', 'us.id = att.user_id')
+        .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
+        .andWhere('t.owner_id = :orgId', { orgId })
+        .andWhere('att.submitted_via IS NOT NULL')
+        .andWhere('(ts.total_questions * ts.positive_marking_value) > 0')
+        .andWhere('((att.score * 100.0) / (ts.total_questions * ts.positive_marking_value)) < 40')
+        .select([
+          'att.attempt_id AS "id"',
+          'us.id AS "studentId"',
+          'us.firstname AS "firstname"',
+          'us.lastname AS "lastname"',
+          'ts.name AS "testTitle"',
+          'ROUND((att.score * 100.0) / (ts.total_questions * ts.positive_marking_value)) AS "scorePercent"',
+        ])
+        .orderBy('att.end_time', 'DESC')
+        .limit(4)
+        .getRawMany<{
+          id: string;
+          studentId: string;
+          firstname: string;
+          lastname: string | null;
+          testTitle: string;
+          scorePercent: string;
+        }>(),
+
+      // 8. Live Attempt Stream: latest 6 submitted attempts
+      this.dataSource
+        .getRepository(TestAttempt)
+        .createQueryBuilder('att')
+        .innerJoin(Test, 't', 't.test_id = att.test_id')
+        .innerJoin(TestSet, 'ts', 'ts.set_id = att.set_id')
+        .innerJoin(User, 'us', 'us.id = att.user_id')
+        .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
+        .andWhere('t.owner_id = :orgId', { orgId })
+        .andWhere('att.submitted_via IS NOT NULL')
+        .select([
+          'att.attempt_id AS "id"',
+          'us.firstname AS "firstname"',
+          'us.lastname AS "lastname"',
+          'ts.name AS "testTitle"',
+          'att.attempt_number AS "attemptNumber"',
+          'att.score AS "score"',
+          '(ts.total_questions * ts.positive_marking_value) AS "maxScore"',
+          'att.end_time AS "endTime"',
+        ])
+        .orderBy('att.end_time', 'DESC')
+        .limit(6)
+        .getRawMany<{
+          id: string;
+          firstname: string;
+          lastname: string | null;
+          testTitle: string;
+          attemptNumber: number;
+          score: string | number;
+          maxScore: string | number;
+          endTime: Date;
+        }>(),
+    ]);
+
+    const totalSeats = Number(
+      subscription?.features?.[PlatformSubscriptionFeatureKey.MAX_USERS] ?? 0,
+    );
+
+    const renewsInDays = subscription?.end_date
+      ? Math.max(
+          0,
+          Math.ceil(
+            (new Date(subscription.end_date).getTime() - now.getTime()) /
+              (1000 * 60 * 60 * 24),
+          ),
+        )
+      : 0;
+
+    const currentAvg = Number(cohortStatsRaw?.currentAvg ?? 0);
+    const previousAvg = Number(cohortStatsRaw?.previousAvg ?? 0);
+    const cohortAvgScore = Number(currentAvg.toFixed(1));
+    const cohortScoreDelta =
+      cohortStatsRaw?.previousAvg !== null
+        ? Number((currentAvg - previousAvg).toFixed(1))
+        : 0;
+
+    return {
+      kpis: {
+        usedSeats,
+        totalSeats,
+        publishedTestSets,
+        activeModulesCount,
+        cohortAvgScore,
+        cohortScoreDelta,
+        planName: subscription?.plan_name ?? 'Free Tier',
+        renewsInDays,
+      },
+      activeModules: activeModulesRaw.map((mod) => ({
+        id: mod.id,
+        title: mod.title,
+        testSetsCount: Number(mod.testSetsCount),
+        submissionsCount: Number(mod.submissionsCount),
+        avgScorePercent: Number(Number(mod.avgScorePercent).toFixed(1)),
+      })),
+      atRiskStudents: atRiskStudentsRaw.map((st) => ({
+        id: st.id,
+        studentId: st.studentId,
+        name: [st.firstname, st.lastname].filter(Boolean).join(' '),
+        testTitle: st.testTitle,
+        scorePercent: Number(st.scorePercent),
+      })),
+      liveAttempts: liveAttemptsRaw.map((att) => ({
+        id: att.id,
+        studentName: [att.firstname, att.lastname].filter(Boolean).join(' '),
+        testTitle: att.testTitle,
+        isFirstAttempt: Number(att.attemptNumber) === 1,
+        attemptNumber: Number(att.attemptNumber),
+        score: Number(att.score),
+        maxScore: Number(att.maxScore),
+        submittedAgo: this.formatTimeAgo(att.endTime),
+      })),
+    };
+  } catch (err) {
+    throw err;
+  }
+}
+
+private formatTimeAgo(date: Date): string {
+  const diffSeconds = Math.max(
+    1,
+    Math.floor((Date.now() - new Date(date).getTime()) / 1000),
+  );
+  if (diffSeconds < 60) return `${diffSeconds}s ago`;
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  if (diffMinutes < 60) return `${diffMinutes} min${diffMinutes === 1 ? '' : 's'} ago`;
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) return `${diffHours} hr${diffHours === 1 ? '' : 's'} ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  return `${diffDays} day${diffDays === 1 ? '' : 's'} ago`;
+}
      
   async getAllOrganizations(
   limit: number = 10,
