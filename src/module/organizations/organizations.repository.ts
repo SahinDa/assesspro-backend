@@ -336,7 +336,7 @@ async getOrgOverview(orgId: string) {
       this.dataSource
         .getRepository(TestSet)
         .createQueryBuilder('ts')
-        .innerJoin('ts.test', 't')
+        .innerJoin(Test, 't', 't.test_id = ts.test_id')
         .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
         .andWhere('t.owner_id = :orgId', { orgId })
         .andWhere('t.status = :testStatus', { testStatus: TestStatus.ACTIVE })
@@ -356,12 +356,20 @@ async getOrgOverview(orgId: string) {
       this.dataSource
         .getRepository(TestAttempt)
         .createQueryBuilder('att')
+        .innerJoin(
+          UserOrganization,
+          'uo',
+          'uo.user_id = att.user_id AND uo.org_id = :orgId AND uo.is_deleted = false',
+          { orgId },
+        )
         .innerJoin(Test, 't', 't.test_id = att.test_id')
         .innerJoin(TestSet, 'ts', 'ts.set_id = att.set_id')
-        .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
-        .andWhere('t.owner_id = :orgId', { orgId })
-        .andWhere('att.submitted_via IS NOT NULL')
+        .where('att.submitted_via IS NOT NULL')
         .andWhere('(ts.total_questions * ts.positive_marking_value) > 0')
+        .andWhere(
+          '(t.owner_type = :adminOwner OR (t.owner_type = :orgOwner AND t.owner_id = :orgId))',
+          { adminOwner: OwnerType.ADMIN, orgOwner: OwnerType.ORGANIZATION, orgId },
+        )
         .select([
           `AVG(CASE WHEN att.end_time >= :thirtyDaysAgo THEN (att.score * 100.0) / (ts.total_questions * ts.positive_marking_value) END) AS "currentAvg"`,
           `AVG(CASE WHEN att.end_time >= :sixtyDaysAgo AND att.end_time < :thirtyDaysAgo THEN (att.score * 100.0) / (ts.total_questions * ts.positive_marking_value) END) AS "previousAvg"`,
@@ -374,27 +382,41 @@ async getOrgOverview(orgId: string) {
       this.dataSource
         .getRepository(Test)
         .createQueryBuilder('t')
-        .leftJoin(TestSet, 'ts', 'ts.test_id = t.test_id AND ts.status = :setStatus', {
-          setStatus: TestSetStatus.ACTIVE,
-        })
+        .leftJoin(
+          TestSet,
+          'ts',
+          'ts.test_id = t.test_id AND ts.status = :setStatus',
+          { setStatus: TestSetStatus.ACTIVE },
+        )
         .leftJoin(
           TestAttempt,
           'att',
           'att.set_id = ts.set_id AND att.submitted_via IS NOT NULL',
         )
-        .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
-        .andWhere('t.owner_id = :orgId', { orgId })
-        .andWhere('t.status = :testStatus', { testStatus: TestStatus.ACTIVE })
+        .leftJoin(
+          UserOrganization,
+          'uo',
+          'uo.user_id = att.user_id AND uo.org_id = :orgId AND uo.is_deleted = false',
+          { orgId },
+        )
+        .where('t.status = :testStatus', { testStatus: TestStatus.ACTIVE })
+        .andWhere(
+          '(t.owner_type = :adminOwner OR (t.owner_type = :orgOwner AND t.owner_id = :orgId))',
+          { adminOwner: OwnerType.ADMIN, orgOwner: OwnerType.ORGANIZATION, orgId },
+        )
         .select([
           't.test_id AS "id"',
           't.name AS "title"',
           'COUNT(DISTINCT ts.set_id) AS "testSetsCount"',
-          'COUNT(att.attempt_id) AS "submissionsCount"',
-          'COALESCE(AVG(CASE WHEN (ts.total_questions * ts.positive_marking_value) > 0 THEN (att.score * 100.0) / (ts.total_questions * ts.positive_marking_value) END), 0) AS "avgScorePercent"',
+          'COUNT(DISTINCT CASE WHEN uo.id IS NOT NULL THEN att.attempt_id END) AS "submissionsCount"',
+          'COALESCE(AVG(CASE WHEN uo.id IS NOT NULL AND (ts.total_questions * ts.positive_marking_value) > 0 THEN (att.score * 100.0) / (ts.total_questions * ts.positive_marking_value) END), 0) AS "avgScorePercent"',
         ])
         .groupBy('t.test_id')
         .addGroupBy('t.name')
-        .orderBy('COUNT(att.attempt_id)', 'DESC')
+        .orderBy(
+          'COUNT(DISTINCT CASE WHEN uo.id IS NOT NULL THEN att.attempt_id END)',
+          'DESC',
+        )
         .limit(5)
         .getRawMany<{
           id: string;
@@ -404,17 +426,25 @@ async getOrgOverview(orgId: string) {
           avgScorePercent: string;
         }>(),
 
-      // 7. At-Risk Outliers: latest 4 submitted attempts scoring < 40%
+      // 7. At-Risk Outliers: latest 4 submitted attempts by orgId students scoring < 40%
       this.dataSource
         .getRepository(TestAttempt)
         .createQueryBuilder('att')
+        .innerJoin(
+          UserOrganization,
+          'uo',
+          'uo.user_id = att.user_id AND uo.org_id = :orgId AND uo.is_deleted = false',
+          { orgId },
+        )
         .innerJoin(Test, 't', 't.test_id = att.test_id')
         .innerJoin(TestSet, 'ts', 'ts.set_id = att.set_id')
         .innerJoin(User, 'us', 'us.user_id = att.user_id')
-        .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
-        .andWhere('t.owner_id = :orgId', { orgId })
-        .andWhere('att.submitted_via IS NOT NULL')
+        .where('att.submitted_via IS NOT NULL')
         .andWhere('(ts.total_questions * ts.positive_marking_value) > 0')
+        .andWhere(
+          '(t.owner_type = :adminOwner OR (t.owner_type = :orgOwner AND t.owner_id = :orgId))',
+          { adminOwner: OwnerType.ADMIN, orgOwner: OwnerType.ORGANIZATION, orgId },
+        )
         .andWhere('((att.score * 100.0) / (ts.total_questions * ts.positive_marking_value)) < 40')
         .select([
           'att.attempt_id AS "id"',
@@ -435,16 +465,24 @@ async getOrgOverview(orgId: string) {
           scorePercent: string;
         }>(),
 
-      // 8. Live Attempt Stream: latest 6 submitted attempts
+      // 8. Live Attempt Stream: latest 6 submitted attempts by orgId students
       this.dataSource
         .getRepository(TestAttempt)
         .createQueryBuilder('att')
+        .innerJoin(
+          UserOrganization,
+          'uo',
+          'uo.user_id = att.user_id AND uo.org_id = :orgId AND uo.is_deleted = false',
+          { orgId },
+        )
         .innerJoin(Test, 't', 't.test_id = att.test_id')
         .innerJoin(TestSet, 'ts', 'ts.set_id = att.set_id')
         .innerJoin(User, 'us', 'us.user_id = att.user_id')
-        .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
-        .andWhere('t.owner_id = :orgId', { orgId })
-        .andWhere('att.submitted_via IS NOT NULL')
+        .where('att.submitted_via IS NOT NULL')
+        .andWhere(
+          '(t.owner_type = :adminOwner OR (t.owner_type = :orgOwner AND t.owner_id = :orgId))',
+          { adminOwner: OwnerType.ADMIN, orgOwner: OwnerType.ORGANIZATION, orgId },
+        )
         .select([
           'att.attempt_id AS "id"',
           'us.firstname AS "firstname"',
