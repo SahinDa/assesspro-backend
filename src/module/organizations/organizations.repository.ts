@@ -3,6 +3,9 @@ import { Organization } from './entities/organization.entity';
 import { UserOrganization } from '../users/entities/userorganization.entity';
 import {OrganizationTransaction } from '../payments/entities/organizationtransaction.entity';
 import { TestAttempt } from '../attempts/entities/testattempt.entity';
+import { Test } from '../tests/entities/test.entity';
+import { TestSet } from '../tests/entities/testset.entity';
+import { OrgSubscription} from '../subscriptions/entities/subscriptionsorganization.entity'
 import {
   JoinRequestStatus,
   OrganizationRole,
@@ -304,13 +307,18 @@ async getOrgOverview(orgId: string) {
       liveAttemptsRaw,
     ] = await Promise.all([
       // 1. Active member seats used in this organization
+      // 1. Active student seats used in this organization
       this.dataSource
         .getRepository(UserOrganization)
         .createQueryBuilder('uo')
-        .innerJoin('uo.user', 'us', 'us.is_deleted = :isDeleted', { isDeleted: false })
+        .innerJoin(
+          'uo.user',
+          'us',
+          'us.is_deleted = :isDeleted AND us.role = :studentRole',
+          { isDeleted: false, studentRole: UserRole.STUDENT },
+        )
         .where('uo.organization_id = :orgId', { orgId })
         .andWhere('uo.is_deleted = :uoDeleted', { uoDeleted: false })
-        .andWhere('uo.role = :memberRole', { memberRole: OrganizationRole.MEMBER })
         .getCount(),
 
       // 2. Active subscription for totalSeats (max_users), planName, and renewal days
