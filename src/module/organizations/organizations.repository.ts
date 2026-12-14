@@ -337,13 +337,8 @@ async getOrgOverview(orgId: string) {
         .getRepository(TestSet)
         .createQueryBuilder('ts')
         .innerJoin(Test, 't', 't.test_id = ts.test_id')
-        .innerJoin(
-          UserOrganization,
-          'uo',
-          'uo.user_id = t.owner_id AND uo.org_id = :orgId AND uo.is_deleted = false',
-          { orgId },
-        )
         .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
+        .andWhere('t.owner_id = :orgId', { orgId })
         .andWhere('t.status = :testStatus', { testStatus: TestStatus.ACTIVE })
         .andWhere('ts.status = :setStatus', { setStatus: TestSetStatus.ACTIVE })
         .getCount(),
@@ -352,29 +347,19 @@ async getOrgOverview(orgId: string) {
       this.dataSource
         .getRepository(Test)
         .createQueryBuilder('t')
-        .innerJoin(
-          UserOrganization,
-          'uo',
-          'uo.user_id = t.owner_id AND uo.org_id = :orgId AND uo.is_deleted = false',
-          { orgId },
-        )
         .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
+        .andWhere('t.owner_id = :orgId', { orgId })
         .andWhere('t.status = :testStatus', { testStatus: TestStatus.ACTIVE })
         .getCount(),
 
       // 5. Cohort Avg Score % (last 30 days vs previous 30 days)
-     this.dataSource
+      this.dataSource
         .getRepository(TestAttempt)
         .createQueryBuilder('att')
         .innerJoin(Test, 't', 't.test_id = att.test_id')
-        .innerJoin(
-          UserOrganization,
-          'uo',
-          'uo.user_id = t.owner_id AND uo.org_id = :orgId AND uo.is_deleted = false',
-          { orgId },
-        )
         .innerJoin(TestSet, 'ts', 'ts.set_id = att.set_id')
         .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
+        .andWhere('t.owner_id = :orgId', { orgId })
         .andWhere('att.submitted_via IS NOT NULL')
         .andWhere('(ts.total_questions * ts.positive_marking_value) > 0')
         .select(
