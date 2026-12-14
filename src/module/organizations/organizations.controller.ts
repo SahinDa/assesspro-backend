@@ -74,6 +74,12 @@ export class OrganizationsController {
     return this.organizationsservice.getAdminOverview()
   }
 
+  @Get(':orgId/overview')
+  @Roles(UserRole.ADMIN, UserRole.ORGANIZATION)
+  async getOrgOverview(@Param('orgId', ParseUUIDPipe) orgId: string) {
+    return this.organizationsservice.getOrgOverview(orgId);
+  }
+  
   @Get('')
   @Roles(UserRole.ADMIN, UserRole.ORGANIZATION)
   async getOranizations(
