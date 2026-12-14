@@ -294,6 +294,7 @@ export class OrganizationsRepository {
     throw err;
   }
  } 
+
 async getOrgOverview(orgId: string) {
   try {
     const now = new Date();
@@ -310,7 +311,7 @@ async getOrgOverview(orgId: string) {
       atRiskStudentsRaw,
       liveAttemptsRaw,
     ] = await Promise.all([
-      // 1. Active member seats used in this organization
+      // 1. Active student seats used in this organization
       this.dataSource
         .getRepository(UserOrganization)
         .createQueryBuilder('uo')
@@ -352,8 +353,6 @@ async getOrgOverview(orgId: string) {
         .getCount(),
 
       // 5. Cohort Avg Score % (last 30 days vs previous 30 days)
-      // Max score per set = ts.total_questions * ts.positive_marking_value
-     // 5. Cohort Avg Score % (last 30 days vs previous 30 days)
       this.dataSource
         .getRepository(TestAttempt)
         .createQueryBuilder('att')
@@ -395,7 +394,7 @@ async getOrgOverview(orgId: string) {
         ])
         .groupBy('t.test_id')
         .addGroupBy('t.name')
-        .orderBy('"submissionsCount"', 'DESC')
+        .orderBy('COUNT(att.attempt_id)', 'DESC')
         .limit(5)
         .getRawMany<{
           id: string;
@@ -411,7 +410,7 @@ async getOrgOverview(orgId: string) {
         .createQueryBuilder('att')
         .innerJoin(Test, 't', 't.test_id = att.test_id')
         .innerJoin(TestSet, 'ts', 'ts.set_id = att.set_id')
-        .innerJoin(User, 'us', 'us.id = att.user_id')
+        .innerJoin(User, 'us', 'us.user_id = att.user_id')
         .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
         .andWhere('t.owner_id = :orgId', { orgId })
         .andWhere('att.submitted_via IS NOT NULL')
@@ -419,7 +418,7 @@ async getOrgOverview(orgId: string) {
         .andWhere('((att.score * 100.0) / (ts.total_questions * ts.positive_marking_value)) < 40')
         .select([
           'att.attempt_id AS "id"',
-          'us.id AS "studentId"',
+          'us.user_id AS "studentId"',
           'us.firstname AS "firstname"',
           'us.lastname AS "lastname"',
           'ts.name AS "testTitle"',
@@ -442,7 +441,7 @@ async getOrgOverview(orgId: string) {
         .createQueryBuilder('att')
         .innerJoin(Test, 't', 't.test_id = att.test_id')
         .innerJoin(TestSet, 'ts', 'ts.set_id = att.set_id')
-        .innerJoin(User, 'us', 'us.id = att.user_id')
+        .innerJoin(User, 'us', 'us.user_id = att.user_id')
         .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
         .andWhere('t.owner_id = :orgId', { orgId })
         .andWhere('att.submitted_via IS NOT NULL')
