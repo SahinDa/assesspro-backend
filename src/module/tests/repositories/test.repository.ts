@@ -4,7 +4,7 @@ import { Test } from '../entities/test.entity';
 import { Bookmark } from 'src/module/bookmarks/entities/bookmark.entity';
 import { IOrganization } from 'src/interfaces/organization.interfaces';
 import { createTestDto, updateTestDto } from '../dto/test.dto';
-import { TestStatus, BookmarkType } from 'src/config/enum';
+import { TestStatus, BookmarkType, UserRole , OwnerType } from 'src/config/enum';
 
 @Injectable()
 export class TestRepository {
@@ -31,7 +31,7 @@ export class TestRepository {
       const newTest = testRepository.create({
         name: input.name.trim(),
         owner_id: organization.org_id,
-        owner_type: organization.role as any,
+        owner_type: organization.role == UserRole.ORGANIZATION ? OwnerType.ORGANIZATION  : OwnerType.ADMIN,
         total_set: 0,
         description,
       });
