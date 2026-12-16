@@ -75,7 +75,7 @@ async getStudentOverview(
   @User() user: IAuthenticatedUser,
   @Query('orgId', ParseUUIDPipe) orgId: string,
 ) {
-  return this.usersService.getStudentOverview(user. user_id,orgId);
+  return this.userService.getStudentOverview(user.user_id,orgId);
 }
 
   @Get('/me/organizations')
