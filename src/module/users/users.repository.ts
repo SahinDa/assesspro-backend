@@ -12,7 +12,25 @@ import { UserOrganization } from './entities/userorganization.entity';
 import { UserDTO } from './dto/user.dto';
 import { OrganizationStatus } from 'src/config/enum';
 import { JoinRequest } from 'src/module/organizations/entities/join-request.entity';
-import { JoinRequestStatus } from 'src/config/enum';
+import { Test } from 'src/module/tests/entities/test.entity';
+import { TestSet } from 'src/module/tests/entities/testset.entity';
+import { TestAttempt } from 'src/module/attempts/entities/test-attempt.entity';
+import { 
+  UserStatus,
+  UserRole,
+  OrganizationStatus,
+  JoinRequestStatus,
+  OwnerType,
+  TestStatus,
+  TestSetStatus,
+ } from 'src/config/enum';
+import {
+  ActiveTestProgress,
+  RecentResultSummary,
+  RecommendedTestSet,
+  StudentOverviewData,
+  TestAccuracyStat,
+} from './interface/student-overview.interface';
 
 @Injectable()
 export class UsersRepository {
@@ -154,6 +172,304 @@ export class UsersRepository {
       console.log('Fail to update user status in repository');
       throw err;
     }
+  }
+
+  async getStudentOverview(
+    userId: string,
+    orgId: string,
+  ): Promise<StudentOverviewData> {
+    const testRepo = this.dataSource.getRepository(Test);
+    const userOrgRepo = this.dataSource.getRepository(UserOrganization);
+    const attemptRepo = this.dataSource.getRepository(TestAttempt);
+
+    // 1. Fetch active tests & active sets belonging to this organization
+    const orgTests = await testRepo
+      .createQueryBuilder('t')
+      .leftJoinAndSelect(
+        't.sets',
+        's',
+        's.status = :activeSetStatus',
+        { activeSetStatus: TestSetStatus.ACTIVE },
+      )
+      .where('t.owner_type = :ownerType', { ownerType: OwnerType.ORGANIZATION })
+      .andWhere('t.owner_id = :orgId', { orgId })
+      .andWhere('t.status = :activeTestStatus', {
+        activeTestStatus: TestStatus.ACTIVE,
+      })
+      .orderBy('t.created_at', 'DESC')
+      .addOrderBy('s.set_number', 'ASC')
+      .getMany();
+
+    const testMap = new Map<string, Test>();
+    const setMap = new Map<string, TestSet & { testTitle: string }>();
+    let totalAvailableSets = 0;
+
+    for (const test of orgTests) {
+      testMap.set(test.test_id, test);
+      const sets = test.sets ?? [];
+      totalAvailableSets += sets.length;
+      for (const set of sets) {
+        setMap.set(set.set_id, { ...set, testTitle: test.name });
+      }
+    }
+
+    const orgTestIds = Array.from(testMap.keys());
+
+    // 2. Count active students in this organization (checked against UserRole.STUDENT)
+    const totalStudents = await userOrgRepo
+      .createQueryBuilder('uo')
+      .innerJoin(
+        'uo.user',
+        'u',
+        'u.role = :studentRole AND u.is_deleted = false',
+        { studentRole: UserRole.STUDENT },
+      )
+      .where('uo.org_id = :orgId', { orgId })
+      .andWhere('uo.is_deleted = false')
+      .getCount();
+
+    if (orgTestIds.length === 0) {
+      return {
+        liveTest: null,
+        kpis: {
+          orgRank: null,
+          totalStudents,
+          topPercentile: 0,
+          avgAccuracy: 0,
+          accuracyDelta: 0,
+          completedSets: 0,
+          totalAvailableSets: 0,
+          activeTestsCount: 0,
+          planName: 'Organization Plan',
+          quotaUsed: 0,
+          quotaLimit: 0,
+        },
+        tests: [],
+        recommendedSets: [],
+        testAccuracies: [],
+        recentResults: [],
+      };
+    }
+
+    // 3. Fetch all completed attempts by this student across org tests (newest first)
+    const userAttempts = await attemptRepo
+      .createQueryBuilder('a')
+      .where('a.user_id = :userId', { userId })
+      .andWhere('a.test_id IN (:...orgTestIds)', { orgTestIds })
+      .andWhere('a.submitted_via IS NOT NULL')
+      .orderBy('a.end_time', 'DESC')
+      .getMany();
+
+    const calcMetrics = (attempt: TestAttempt) => {
+      const set = setMap.get(attempt.set_id);
+      const score = Number(attempt.score ?? 0);
+      const maxScore = set
+        ? set.total_questions * set.positive_marking_value
+        : 0;
+      const accuracy =
+        maxScore > 0
+          ? Math.max(0, Math.min(100, Math.round((score / maxScore) * 100)))
+          : 0;
+      return { score, maxScore, accuracy };
+    };
+
+    const completedSetIds = new Set<string>();
+    const firstAttemptBySet = new Map<string, TestAttempt>();
+
+    for (const attempt of userAttempts) {
+      if (!setMap.has(attempt.set_id)) continue;
+      completedSetIds.add(attempt.set_id);
+
+      const existing = firstAttemptBySet.get(attempt.set_id);
+      if (!existing || attempt.attempt_number < existing.attempt_number) {
+        firstAttemptBySet.set(attempt.set_id, attempt);
+      }
+    }
+
+    const firstAttempts = Array.from(firstAttemptBySet.values());
+
+    // 4. Compute Avg Accuracy & 7-Day Accuracy Delta (across 1st attempts)
+    const avgAccuracy =
+      firstAttempts.length > 0
+        ? Number(
+            (
+              firstAttempts.reduce((sum, a) => sum + calcMetrics(a).accuracy, 0) /
+              firstAttempts.length
+            ).toFixed(1),
+          )
+        : 0;
+
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const priorFirstAttempts = firstAttempts.filter(
+      (a) => new Date(a.end_time) < sevenDaysAgo,
+    );
+    const priorAvgAccuracy =
+      priorFirstAttempts.length > 0
+        ? Number(
+            (
+              priorFirstAttempts.reduce(
+                (sum, a) => sum + calcMetrics(a).accuracy,
+                0,
+              ) / priorFirstAttempts.length
+            ).toFixed(1),
+          )
+        : avgAccuracy;
+
+    const accuracyDelta =
+      priorFirstAttempts.length > 0
+        ? Number((avgAccuracy - priorAvgAccuracy).toFixed(1))
+        : 0;
+
+    // 5. Compute Org Rank among active students in this organization
+    let orgRank: number | null = null;
+    let topPercentile = 0;
+
+    if (firstAttempts.length > 0 && totalStudents > 0) {
+      const leaderboardRows = await attemptRepo
+        .createQueryBuilder('a')
+        .innerJoin(
+          UserOrganization,
+          'uo',
+          'uo.user_id = a.user_id AND uo.org_id = :orgId AND uo.is_deleted = false',
+          { orgId },
+        )
+        .innerJoin(
+          User,
+          'u',
+          'u.user_id = a.user_id AND u.role = :studentRole AND u.is_deleted = false',
+          { studentRole: UserRole.STUDENT },
+        )
+        .innerJoin(TestSet, 'ts', 'ts.set_id = a.set_id')
+        .select('a.user_id', 'userId')
+        .addSelect(
+          'AVG(LEAST(100, GREATEST(0, (a.score / NULLIF(ts.total_questions * ts.positive_marking_value, 0)) * 100)))',
+          'avgAcc',
+        )
+        .where('a.test_id IN (:...orgTestIds)', { orgTestIds })
+        .andWhere('a.submitted_via IS NOT NULL')
+        .andWhere('a.attempt_number = 1')
+        .groupBy('a.user_id')
+        .orderBy('"avgAcc"', 'DESC')
+        .getRawMany<{ userId: string; avgAcc: string }>();
+
+      const rankIndex = leaderboardRows.findIndex((r) => r.userId === userId);
+      if (rankIndex !== -1) {
+        orgRank = rankIndex + 1;
+        topPercentile = Math.max(
+          1,
+          Number(((orgRank / totalStudents) * 100).toFixed(1)),
+        );
+      }
+    }
+
+    // 6. Build Active Tests Progress, Weakest Tests & Recommended Unattempted Sets
+    const testsProgress: ActiveTestProgress[] = [];
+    const testAccuracies: TestAccuracyStat[] = [];
+    const recommendedSets: RecommendedTestSet[] = [];
+
+    for (const test of orgTests) {
+      const sets = test.sets ?? [];
+      if (sets.length === 0) continue;
+
+      const completedInTest = sets.filter((s) => completedSetIds.has(s.set_id));
+      const nextUnattempted = sets.find((s) => !completedSetIds.has(s.set_id));
+
+      const testFirstAttempts = sets
+        .map((s) => firstAttemptBySet.get(s.set_id))
+        .filter((a): a is TestAttempt => Boolean(a));
+
+      const testAvgAcc =
+        testFirstAttempts.length > 0
+          ? Math.round(
+              testFirstAttempts.reduce(
+                (sum, a) => sum + calcMetrics(a).accuracy,
+                0,
+              ) / testFirstAttempts.length,
+            )
+          : undefined;
+
+      testsProgress.push({
+        testId: test.test_id,
+        testTitle: test.name,
+        completedSets: completedInTest.length,
+        totalSets: sets.length,
+        avgAccuracy: testAvgAcc,
+        nextSetTitle: nextUnattempted?.name,
+      });
+
+      if (testFirstAttempts.length > 0 && testAvgAcc !== undefined) {
+        testAccuracies.push({
+          testId: test.test_id,
+          testTitle: test.name,
+          accuracy: testAvgAcc,
+          attemptsCount: testFirstAttempts.length,
+        });
+      }
+
+      if (nextUnattempted) {
+        recommendedSets.push({
+          testId: test.test_id,
+          testTitle: test.name,
+          setId: nextUnattempted.set_id,
+          setName: nextUnattempted.name,
+          durationMinutes: nextUnattempted.timer_minutes,
+          totalQuestions: nextUnattempted.total_questions,
+        });
+      }
+    }
+
+    // Sort Weakest Tests ascending by accuracy (lowest first)
+    testAccuracies.sort((a, b) => a.accuracy - b.accuracy);
+
+    // 7. Build Recent Results (latest 3 completed attempts)
+    const dateFormatter = new Intl.DateTimeFormat('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+
+    const recentResults: RecentResultSummary[] = userAttempts
+      .filter((a) => setMap.has(a.set_id))
+      .slice(0, 3)
+      .map((attempt) => {
+        const set = setMap.get(attempt.set_id)!;
+        const { score, maxScore, accuracy } = calcMetrics(attempt);
+        return {
+          attemptId: attempt.attempt_id,
+          testId: attempt.test_id,
+          testTitle: set.testTitle,
+          setId: attempt.set_id,
+          setName: set.name,
+          mode: 'PRACTICE',
+          score,
+          maxScore,
+          accuracy,
+          attemptNumber: attempt.attempt_number,
+          officialRank: null,
+          date: dateFormatter.format(new Date(attempt.end_time)),
+        };
+      });
+
+    return {
+      liveTest: null,
+      kpis: {
+        orgRank,
+        totalStudents,
+        topPercentile,
+        avgAccuracy,
+        accuracyDelta,
+        completedSets: completedSetIds.size,
+        totalAvailableSets,
+        activeTestsCount: testsProgress.length,
+        planName: 'Organization Plan',
+        quotaUsed: completedSetIds.size,
+        quotaLimit: 0,
+      },
+      tests: testsProgress.slice(0, 3),
+      recommendedSets: recommendedSets.slice(0, 3),
+      testAccuracies: testAccuracies.slice(0, 4),
+      recentResults,
+    };
   }
 
   async registerAsUser(userId: string, roleId: number): Promise<User> {
