@@ -70,6 +70,22 @@ export class UsersService {
       throw err;
     }
   }
+
+  async getStudentOverview(userId:string,orgId:string){
+    try{
+      if(!orgId){
+         throw new BadRequestException('Organization ID is required');
+       }
+      const isValidRelation = await  this.organizationsServic.isValidUserOrganization(userId,orgId);
+       if(!isValidRelation){
+       throw new NotFoundException('User is not an active member of this organization');
+     }
+      return await this.usersRepository.getStudentOverview(userId,orgId);
+    }catch(err){
+      throw err;
+    }
+  }
+  
   async registerAsUser(user: IAuthenticatedUser) {
     try {
       let currentRole = Number(user.role);
