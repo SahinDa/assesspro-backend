@@ -12,7 +12,7 @@ import { UserDTO } from './dto/user.dto';
 import { JoinRequest } from 'src/module/organizations/entities/join-request.entity';
 import { Test } from 'src/module/tests/entities/test.entity';
 import { TestSet } from 'src/module/tests/entities/testset.entity';
-import { TestAttempt } from 'src/module/attempts/entities/test-attempt.entity';
+import { TestAttempt } from 'src/module/attempts/entities/testattempt.entity';
 import { 
   UserStatus,
   UserRole,
