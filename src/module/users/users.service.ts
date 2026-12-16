@@ -76,7 +76,7 @@ export class UsersService {
       if(!orgId){
          throw new BadRequestException('Organization ID is required');
        }
-      const isValidRelation = await  this.organizationsServic.isValidUserOrganization(userId,orgId);
+      const isValidRelation = await  this.organizationsService.isValidUserOrganization(userId,orgId);
        if(!isValidRelation){
        throw new NotFoundException('User is not an active member of this organization');
      }
