@@ -12,6 +12,7 @@ import {
   UploadedFile,
   UseGuards,
   UseInterceptors,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { RoleGuard } from 'src/guards/role.guard';
@@ -72,7 +73,7 @@ export class UsersController {
 @Roles(UserRole.STUDENT)
 async getStudentOverview(
   @User() user: IAuthenticatedUser,
-  @Query('orgId', new ParseUUIDPipe({ optional: true })) orgId?: string,
+  @Query('orgId', ParseUUIDPipe) orgId: string,
 ) {
   return this.usersService.getStudentOverview(user. user_id,orgId);
 }
