@@ -68,6 +68,15 @@ export class UsersController {
     return this.userService.findByEmail(user.email);
   }
 
+@Get('/overview')
+@Roles(UserRole.STUDENT)
+async getStudentOverview(
+  @User() user: IAuthenticatedUser,
+  @Query('orgId', new ParseUUIDPipe({ optional: true })) orgId?: string,
+) {
+  return this.usersService.getStudentOverview(user. user_id,orgId);
+}
+
   @Get('/me/organizations')
   async getMyOrganizations(@User() user: IAuthenticatedUser) {
     return this.userService.getMyOrganizations(user.user_id);
