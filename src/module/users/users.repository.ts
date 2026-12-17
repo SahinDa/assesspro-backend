@@ -13,6 +13,7 @@ import { JoinRequest } from 'src/module/organizations/entities/join-request.enti
 import { Test } from 'src/module/tests/entities/test.entity';
 import { TestSet } from 'src/module/tests/entities/testset.entity';
 import { TestAttempt } from 'src/module/attempts/entities/testattempt.entity';
+import { UserSubscription } from 'src/module/subscriptions/entities/subscriptionsuser.entity'
 import { 
   UserStatus,
   UserRole,
