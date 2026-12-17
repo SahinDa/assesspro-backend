@@ -179,7 +179,14 @@ export class UsersRepository {
     const testRepo = this.dataSource.getRepository(Test);
     const userOrgRepo = this.dataSource.getRepository(UserOrganization);
     const attemptRepo = this.dataSource.getRepository(TestAttempt);
+    const subscriptionRepo = this.dataSource.getRepository(UserSubscription);
 
+      const dateFormatter = new Intl.DateTimeFormat('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    
     // 1. Fetch active tests & active sets belonging to this organization
     const orgTests = await testRepo
       .createQueryBuilder('t')
@@ -226,6 +233,23 @@ export class UsersRepository {
       .andWhere('uo.is_deleted = false')
       .getCount();
 
+    // 3. Subscription Plan 
+    const activeSubscription = await subscriptionRepo
+  .createQueryBuilder('sub')
+  .where('sub.user_id = :userId', { userId })
+  .andWhere('sub.organization_id = :orgId', { orgId })
+  .andWhere('sub.status = :activeStatus', {
+    activeStatus: UserSubscriptionStatus.Active,
+  })
+  .andWhere('sub.end_date > :now', { now: new Date() })
+  .orderBy('sub.end_date', 'DESC')
+  .getOne();
+
+const planName = activeSubscription?.plan_name ?? 'Free Tier';
+const planValidTill = activeSubscription?.end_date
+  ? dateFormatter.format(new Date(activeSubscription.end_date))
+  : null;
+    
     if (orgTestIds.length === 0) {
       return {
         liveTest: null,
@@ -238,9 +262,8 @@ export class UsersRepository {
           completedSets: 0,
           totalAvailableSets: 0,
           activeTestsCount: 0,
-          planName: 'Organization Plan',
-          quotaUsed: 0,
-          quotaLimit: 0,
+          planName,
+          planValidTill,  
         },
         tests: [],
         recommendedSets: [],
@@ -249,7 +272,7 @@ export class UsersRepository {
       };
     }
 
-    // 3. Fetch all completed attempts by this student across org tests (newest first)
+    // 4. Fetch all completed attempts by this student across org tests (newest first)
     const userAttempts = await attemptRepo
       .createQueryBuilder('a')
       .where('a.user_id = :userId', { userId })
@@ -286,7 +309,7 @@ export class UsersRepository {
 
     const firstAttempts = Array.from(firstAttemptBySet.values());
 
-    // 4. Compute Avg Accuracy & 7-Day Accuracy Delta (across 1st attempts)
+    // 5. Compute Avg Accuracy & 7-Day Accuracy Delta (across 1st attempts)
     const avgAccuracy =
       firstAttempts.length > 0
         ? Number(
@@ -318,7 +341,7 @@ export class UsersRepository {
         ? Number((avgAccuracy - priorAvgAccuracy).toFixed(1))
         : 0;
 
-    // 5. Compute Org Rank among active students in this organization
+    // 6. Compute Org Rank among active students in this organization
     let orgRank: number | null = null;
     let topPercentile = 0;
 
@@ -360,7 +383,7 @@ export class UsersRepository {
       }
     }
 
-    // 6. Build Active Tests Progress, Weakest Tests & Recommended Unattempted Sets
+    // 7. Build Active Tests Progress, Weakest Tests & Recommended Unattempted Sets
     const testsProgress: ActiveTestProgress[] = [];
     const testAccuracies: TestAccuracyStat[] = [];
     const recommendedSets: RecommendedTestSet[] = [];
@@ -419,12 +442,6 @@ export class UsersRepository {
     // Sort Weakest Tests ascending by accuracy (lowest first)
     testAccuracies.sort((a, b) => a.accuracy - b.accuracy);
 
-    // 7. Build Recent Results (latest 3 completed attempts)
-    const dateFormatter = new Intl.DateTimeFormat('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
 
     const recentResults: RecentResultSummary[] = userAttempts
       .filter((a) => setMap.has(a.set_id))
@@ -464,9 +481,8 @@ export class UsersRepository {
         completedSets: completedSetIds.size,
         totalAvailableSets,
         activeTestsCount: testsProgress.length,
-        planName: 'Organization Plan',
-        quotaUsed: completedSetIds.size,
-        quotaLimit: 0,
+        planName,
+        planValidTill,
       },
       tests: sortedTests.slice(0, 3),
       recommendedSets: recommendedSets.slice(0, 3),
