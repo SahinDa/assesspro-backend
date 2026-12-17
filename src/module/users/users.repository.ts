@@ -395,7 +395,7 @@ export class UsersRepository {
         nextSetTitle: nextUnattempted?.name,
       });
 
-      if (testFirstAttempts.length > 0 && testAvgAcc !== undefined) {
+      if (testFirstAttempts.length > 0 && testAvgAcc !== undefined && testAvgAcc < 75 ) {
         testAccuracies.push({
           testId: test.test_id,
           testTitle: test.name,
