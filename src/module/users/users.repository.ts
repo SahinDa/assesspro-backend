@@ -447,7 +447,12 @@ export class UsersRepository {
           date: dateFormatter.format(new Date(attempt.end_time)),
         };
       });
-
+  const sortedTests = [...testsProgress].sort((a, b) => {
+      const aDone = a.totalSets > 0 && a.completedSets >= a.totalSets ? 1 : 0;
+      const bDone = b.totalSets > 0 && b.completedSets >= b.totalSets ? 1 : 0;
+      return aDone - bDone;
+    });
+    
     return {
       liveTest: null,
       kpis: {
@@ -463,7 +468,7 @@ export class UsersRepository {
         quotaUsed: completedSetIds.size,
         quotaLimit: 0,
       },
-      tests: testsProgress.slice(0, 3),
+      tests: sortedTests.slice(0, 3),
       recommendedSets: recommendedSets.slice(0, 3),
       testAccuracies: testAccuracies.slice(0, 4),
       recentResults,
