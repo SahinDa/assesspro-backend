@@ -2,13 +2,14 @@ import {
     Injectable,
     BadRequestException,
     NotFoundException,
-
+    ForbiddenException,
  } from '@nestjs/common';
 import { ContestsRepository } from './contests.repository';
 import { OrganizationsService } from 'src/module/organizations/organizations.service';
 import {CreateContestDto} from './dto/create-contest.dto'
 import { IOrganization } from 'src/interfaces/organization.interfaces';
 import { UpdateContestDto } from './dto/update-contest.dto';
+import { UserRole, ContestStatus } from 'src/config/enum';
 
 @Injectable()
 export class ContestsService {
@@ -94,6 +95,74 @@ export class ContestsService {
       input,
       startTime,
       endTime,
+    );
+  }
+  async getAllContestList(
+    organization: IOrganization,
+    offset: number,
+    limit: number,
+    org_Id?: string,
+    status?: ContestStatus,
+  ) {
+    let orgId = org_Id;
+    if (organization.role === UserRole.ORGANIZATION) {
+      orgId = organization.org_id;
+    }
+    if (!orgId) {
+      throw new BadRequestException('Organization ID is required.');
+    }
+  
+    const isValidOrganization = await this.organizationsService.isValid(orgId);
+    if (!isValidOrganization) {
+      throw new NotFoundException(
+        'The provided organization ID is invalid or inactive.',
+      );
+    }
+  
+    if (organization.role === UserRole.STUDENT) {
+      const partOfOrganization =
+        await this.organizationsService.checkExistingRequest(
+          organization.user_id,
+          orgId,
+        );
+      if (!partOfOrganization) {
+        throw new ForbiddenException(
+          'Access Denied: You are not an active member of this organization and cannot view its contests.',
+        );
+      }
+    }
+  
+    if (status !== undefined && !Object.values(ContestStatus).includes(status)) {
+      throw new BadRequestException('Invalid status value provided.');
+    }
+  
+    let statusList: ContestStatus[] = [];
+    if (organization.role === UserRole.STUDENT) {
+      // Students only see PUBLISHED contests
+      statusList = [ContestStatus.PUBLISHED];
+    } else if (
+      organization.role === UserRole.ORGANIZATION ||
+      organization.role === UserRole.ADMIN
+    ) {
+      statusList =
+        status !== undefined
+          ? [status]
+          : [
+              ContestStatus.DRAFT,
+              ContestStatus.PUBLISHED,
+              ContestStatus.CANCELLED,
+            ];
+    } else {
+      throw new ForbiddenException(
+        'Your account tier does not have permission to view contests.',
+      );
+    }
+  
+    return await this.contestsRepository.getAllContestList(
+      orgId,
+      statusList,
+      offset,
+      limit,
     );
   }
 }

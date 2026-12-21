@@ -2,14 +2,18 @@ import {
     Controller,
     Body,
     Post, 
+    Get,
+    Query,
     Patch,
     Param,
     UseGuards,
     ParseUUIDPipe,
+    DefaultValuePipe,
+    ParseIntPipe,
  } from '@nestjs/common';
 import { ContestsService } from './contests.service';
 import { RoleGuard } from 'src/guards/role.guard';
-import { UserRole } from 'src/config/enum';
+import { UserRole, ContestStatus } from 'src/config/enum';
 import { Roles } from 'src/decorators/role.decorator';
 import {CreateContestDto} from './dto/create-contest.dto'
 import { Organization } from 'src/decorators/organization.decorator';
@@ -41,6 +45,25 @@ async updateContest(
     organization,
     contestId,
     input,
+  );
+}
+
+@Get('/list')
+@Roles(UserRole.ADMIN, UserRole.ORGANIZATION, UserRole.STUDENT)
+async getAllContestList(
+  @Organization() organization: IOrganization,
+  @Query('offset', new DefaultValuePipe(0), ParseIntPipe) offset: number = 0,
+  @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number = 10,
+  @Query('orgId', new ParseUUIDPipe({ version: '4', optional: true }))
+  orgId?: string,
+  @Query('status') status?: ContestStatus,
+) {
+  return await this.contestsService.getAllContestList(
+    organization,
+    offset,
+    limit,
+    orgId,
+    status,
   );
 }
 }

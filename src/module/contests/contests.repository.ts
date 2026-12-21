@@ -149,5 +149,46 @@ export class ContestsRepository {
       );
     }
   }
-
+  async getAllContestList(
+    orgId: string,
+    statusList: ContestStatus[],
+    offset: number,
+    limit: number,
+  ) {
+    try {
+      return await this.dataSource
+        .getRepository(Contest)
+        .createQueryBuilder('contest')
+        .leftJoinAndSelect('contest.set', 'testset')
+        .select([
+          'contest.contest_id',
+          'contest.organization_id',
+          'contest.set_id',
+          'contest.start_time',
+          'contest.end_time',
+          'contest.status',
+          'contest.created_at',
+          'contest.updated_at',
+          'testset.set_id',
+          'testset.name',
+          'testset.description',
+          'testset.total_questions',
+          'testset.timer_minutes',
+          'testset.positive_marking_value',
+          'testset.is_negative_marking',
+          'testset.negative_score_value',
+        ])
+        .where('contest.organization_id = :orgId', { orgId })
+        .andWhere('contest.status IN (:...statusList)', { statusList })
+        .orderBy('contest.start_time', 'DESC')
+        .skip(offset)
+        .take(limit)
+        .getMany();
+    } catch (error) {
+      throw new InternalServerErrorException(
+        'Failed to fetch contest list.',
+        error.message,
+      );
+    }
+  }
 }
