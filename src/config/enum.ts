@@ -307,3 +307,9 @@ export enum PlatformPlanLimit {
 export enum OrganizationPlanLimit {
   MAX_ACTIVE_PLANS = 3,
 }
+
+export enum ContestStatus {
+  DRAFT = 0,     // Org is still creating/editing it; hidden from students
+  PUBLISHED = 1, // Visible to students; time decides UPCOMING / LIVE / ENDED
+  CANCELLED = 2, // Manually called off by the org
+}
