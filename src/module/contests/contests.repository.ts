@@ -8,7 +8,7 @@ import {Question} from '../tests/entities/question.entity';
 import {Contest} from './entities/contest.entity';
 import {CreateContestDto} from './dto/create-contest.dto'
 import { ContestStatus } from 'src/config/enum';
-
+import { UpdateContestDto } from './dto/update-contest.dto';
 
 @Injectable()
 export class ContestsRepository {
@@ -68,4 +68,86 @@ export class ContestsRepository {
       );
     }
   }
+
+  async findByIdAndOrg(
+    contestId: string,
+    orgId: string,
+  ): Promise<Contest | null> {
+    return await this.dataSource.getRepository(Contest).findOne({
+      where: { contest_id: contestId, organization_id: orgId },
+      relations: ['set'],
+    });
+  }
+  
+  async updateContest(
+    contestId: string,
+    existingContest: Contest,
+    input: UpdateContestDto,
+    startTime: Date,
+    endTime: Date,
+  ) {
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const existingSet = existingContest.set;
+  
+        // 1. Update linked TestSet
+        await manager.update(
+          TestSet,
+          { set_id: existingContest.set_id },
+          {
+            name: input.name ?? existingSet.name,
+            description:
+              input.description !== undefined
+                ? input.description
+                : existingSet.description,
+            total_questions:
+              input.total_questions ?? existingSet.total_questions,
+            timer_minutes: input.timer_minutes ?? existingSet.timer_minutes,
+            positive_marking_value:
+              input.positive_marking_value ??
+              existingSet.positive_marking_value,
+            is_negative_marking:
+              input.is_negative_marking ?? existingSet.is_negative_marking,
+            negative_score_value:
+              input.negative_score_value ?? existingSet.negative_score_value,
+          },
+        );
+  
+        // 2. Overwrite questions only if provided
+        if (input.questions && input.questions.length > 0) {
+          await manager.delete(Question, { set_id: existingContest.set_id });
+  
+          const questionInstances = input.questions.map((q) =>
+            manager.create(Question, {
+              ...q,
+              set_id: existingContest.set_id,
+            }),
+          );
+          await manager.save(Question, questionInstances);
+        }
+  
+        // 3. Update Contest schedule / status
+        await manager.update(
+          Contest,
+          { contest_id: contestId },
+          {
+            start_time: startTime,
+            end_time: endTime,
+            status: input.status ?? existingContest.status,
+          },
+        );
+  
+        return {
+          success: true,
+          message: 'Contest updated successfully.',
+        };
+      });
+    } catch (error) {
+      throw new InternalServerErrorException(
+        'Failed to safely execute transactional update of contest.',
+        error.message,
+      );
+    }
+  }
+
 }
