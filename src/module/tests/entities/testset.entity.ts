@@ -28,12 +28,12 @@ export class TestSet {
   @PrimaryGeneratedColumn('uuid')
   set_id: string;
 
-  @ManyToOne(() => Test, (test) => test.sets)
+  @ManyToOne(() => Test, (test) => test.sets,{ nullable: true })
   @JoinColumn({ name: 'test_id' })
-  test: Test;
+  test?: Test;
 
-  @Column({ type: 'uuid' })
-  test_id: string;
+  @Column({ type: 'uuid' ,nullable: true})
+  test_id?: string;
 
   @Column({ type: 'varchar', length: 255 })
   @IsString()
