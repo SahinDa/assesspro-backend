@@ -41,17 +41,6 @@ import {
     @JoinColumn({ name: 'set_id' })
     set: TestSet;
   
-    @Column({ type: 'varchar', length: 120 })
-    @IsString()
-    @IsNotEmpty()
-    @Length(3, 120)
-    title: string;
-  
-    @Column({ type: 'text', nullable: true })
-    @IsOptional()
-    @IsString()
-    description?: string | null;
-  
     @Column({ type: 'timestamptz' })
     @IsDate()
     start_time: Date;
