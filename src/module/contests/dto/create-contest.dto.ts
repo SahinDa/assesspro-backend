@@ -12,6 +12,7 @@ import {
     Min,
   } from 'class-validator';
   import { NegativeMarkingOption } from 'src/config/enum';
+  import { CreateQuestionNestedDto } from 'src/module/tests/dto/testset.dto';
   
   export class CreateContestDto {
     @IsUUID()
@@ -57,4 +58,10 @@ import {
   
     @IsDateString()
     end_time: string;
+
+    @IsOptional()
+@IsArray({ message: 'Questions must be supplied as an array list.' })
+@ValidateNested({ each: true })
+@Type(() => CreateQuestionNestedDto)
+questions?: CreateQuestionNestedDto[];
   }

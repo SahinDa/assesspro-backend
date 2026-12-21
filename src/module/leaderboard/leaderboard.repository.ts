@@ -286,7 +286,7 @@ async searchLeaderboard(
         .andWhere('testset.set_id =:setId', { setId })
         .getOne();
 
-      return result ? result.test_id : null;
+      return result?.test_id ?? null;
     } catch (err) {
       console.error('Fail to fetch test Id', err);
       return null;

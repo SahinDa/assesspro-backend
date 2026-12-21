@@ -33,7 +33,7 @@ export class TestSet {
   test?: Test;
 
   @Column({ type: 'uuid' ,nullable: true})
-  test_id?: string;
+  test_id: string | null;
 
   @Column({ type: 'varchar', length: 255 })
   @IsString()
