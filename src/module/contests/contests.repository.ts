@@ -191,4 +191,64 @@ export class ContestsRepository {
       );
     }
   }
+  async getContestDetails(
+    contestId: string,
+    includeAnswer: boolean = false,
+  ) {
+    try {
+      const questionSelects = [
+        'question.question_id',
+        'question.set_id',
+        'question.question_text',
+        'question.option_a',
+        'question.option_b',
+        'question.option_c',
+        'question.option_d',
+        'question.source',
+        'question.created_at',
+        'question.updated_at',
+      ];
+  
+      if (includeAnswer) {
+        questionSelects.push('question.correct_answer');
+      }
+  
+      return await this.dataSource
+        .getRepository(Contest)
+        .createQueryBuilder('contest')
+        .leftJoin('contest.set', 'testset')
+        .leftJoin('testset.questions', 'question')
+        .select([
+          'contest.contest_id',
+          'contest.organization_id',
+          'contest.set_id',
+          'contest.start_time',
+          'contest.end_time',
+          'contest.status',
+          'contest.created_at',
+          'contest.updated_at',
+          'testset.set_id',
+          'testset.test_id',
+          'testset.name',
+          'testset.description',
+          'testset.set_number',
+          'testset.total_questions',
+          'testset.timer_minutes',
+          'testset.positive_marking_value',
+          'testset.is_negative_marking',
+          'testset.negative_score_value',
+          'testset.status',
+          'testset.created_at',
+          'testset.updated_at',
+        ])
+        .addSelect(questionSelects)
+        .where('contest.contest_id = :contestId', { contestId })
+        .getOne();
+    } catch (error) {
+      throw new InternalServerErrorException(
+        'Failed to fetch contest details.',
+        error.message,
+      );
+    }
+  }
 }

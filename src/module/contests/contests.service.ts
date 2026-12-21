@@ -165,4 +165,68 @@ export class ContestsService {
       limit,
     );
   }
+
+  async getContest(
+    organization: IOrganization,
+    contestId: string,
+    org_Id?: string,
+  ) {
+    let orgId = org_Id;
+    if (organization.role === UserRole.ORGANIZATION) {
+      orgId = organization.org_id;
+    }
+    if (!orgId) {
+      throw new BadRequestException('Organization ID is required.');
+    }
+  
+    const isValidOrganization = await this.organizationsService.isValid(orgId);
+    if (!isValidOrganization) {
+      throw new NotFoundException(
+        'The provided organization ID is invalid or inactive.',
+      );
+    }
+  
+    if (organization.role === UserRole.STUDENT) {
+      const partOfOrganization =
+        await this.organizationsService.checkExistingRequest(
+          organization.user_id,
+          orgId,
+        );
+      if (!partOfOrganization) {
+        throw new ForbiddenException(
+          'Access Denied: You are not an active member of this organization and cannot view this contest.',
+        );
+      }
+    }
+  
+    const canViewAnswers =
+      organization.role === UserRole.ADMIN ||
+      organization.role === UserRole.ORGANIZATION;
+  
+    const contestDetails = await this.contestsRepository.getContestDetails(
+      contestId,
+      canViewAnswers,
+    );
+  
+    if (!contestDetails) {
+      throw new NotFoundException(`Contest not found matching ID: ${contestId}`);
+    }
+  
+    if (contestDetails.organization_id !== orgId) {
+      throw new ForbiddenException(
+        'Access Denied: This contest does not belong to the specified organization.',
+      );
+    }
+  
+    if (
+      organization.role === UserRole.STUDENT &&
+      contestDetails.status !== ContestStatus.PUBLISHED
+    ) {
+      throw new ForbiddenException(
+        'Students are not authorized to view unpublished or cancelled contests.',
+      );
+    }
+  
+    return contestDetails;
+  }
 }

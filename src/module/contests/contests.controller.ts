@@ -66,4 +66,14 @@ async getAllContestList(
     status,
   );
 }
+@Get(':contestId')
+@Roles(UserRole.ADMIN, UserRole.ORGANIZATION, UserRole.STUDENT)
+async getContest(
+  @Organization() organization: IOrganization,
+  @Param('contestId', ParseUUIDPipe) contestId: string,
+  @Query('orgId', new ParseUUIDPipe({ version: '4', optional: true }))
+  orgId?: string,
+) {
+  return await this.contestsService.getContest(organization, contestId, orgId);
+}
 }
