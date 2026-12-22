@@ -23,6 +23,7 @@ import {
   PlatformSubscriptionFeatureKey,
   PlatformPlanLimit,
   OrganizationPlanLimit,
+  SubscriptionStatus,
 } from 'src/config/enum';
 import { IOrganization } from 'src/interfaces/organization.interfaces';
 import {
@@ -663,7 +664,7 @@ export class SubscriptionService {
     if (!planIds.length) return [];
     return await this.subscriptionrepository.getPlansByIds(orgId, planIds);
   }
-  
+
   async getOrganizationUsage(
     organization: IOrganization,
     targetId?: string,
