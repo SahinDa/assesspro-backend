@@ -151,14 +151,16 @@ export class ContestsRepository {
             );
         }
     }
+
     async getAllContestList(
         orgId: string,
         statusList: ContestStatus[],
         offset: number,
         limit: number,
+        studentPlanId?: string | null,
     ) {
         try {
-            return await this.dataSource
+            const qb = this.dataSource
                 .getRepository(Contest)
                 .createQueryBuilder('contest')
                 .leftJoinAndSelect('contest.set', 'testset')
@@ -169,6 +171,7 @@ export class ContestsRepository {
                     'contest.start_time',
                     'contest.end_time',
                     'contest.status',
+                    'contest.allowed_plan_ids',
                     'contest.created_at',
                     'contest.updated_at',
                     'testset.set_id',
@@ -181,7 +184,18 @@ export class ContestsRepository {
                     'testset.negative_score_value',
                 ])
                 .where('contest.organization_id = :orgId', { orgId })
-                .andWhere('contest.status IN (:...statusList)', { statusList })
+                .andWhere('contest.status IN (:...statusList)', { statusList });
+
+            if (studentPlanId === null) {
+                qb.andWhere('CARDINALITY(contest.allowed_plan_ids) = 0');
+            } else if (typeof studentPlanId === 'string') {
+                qb.andWhere(
+                    '(CARDINALITY(contest.allowed_plan_ids) = 0 OR :studentPlanId = ANY(contest.allowed_plan_ids))',
+                    { studentPlanId },
+                );
+            }
+
+            return await qb
                 .orderBy('contest.start_time', 'DESC')
                 .skip(offset)
                 .take(limit)
@@ -193,6 +207,7 @@ export class ContestsRepository {
             );
         }
     }
+    
     async getContestDetails(
         contestId: string,
         includeAnswer: boolean = false,
@@ -227,6 +242,7 @@ export class ContestsRepository {
                     'contest.start_time',
                     'contest.end_time',
                     'contest.status',
+                    'contest.allowed_plan_ids',
                     'contest.created_at',
                     'contest.updated_at',
                     'testset.set_id',
