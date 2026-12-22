@@ -11,6 +11,13 @@ import { CreateContestDto } from './dto/create-contest.dto'
 import { IOrganization } from 'src/interfaces/organization.interfaces';
 import { UpdateContestDto } from './dto/update-contest.dto';
 import { UserRole, ContestStatus } from 'src/config/enum';
+import { Contest } from './entities/contest.entity';
+
+export interface AllowedPlanSummary {
+    plan_id: string;
+    name: string;
+    is_active: boolean;
+}
 
 @Injectable()
 export class ContestsService {
@@ -146,6 +153,63 @@ export class ContestsService {
             endTime,
         );
     }
+     
+      private async attachAllowedPlanDetails(
+        orgId: string,
+        contests: Contest[],
+      ): Promise<(Contest & { allowed_plans: AllowedPlanSummary[] })[]> {
+        if (contests.length === 0) {
+          return [];
+        }
+      
+        // Collect all unique plan IDs across the fetched contests
+        const uniquePlanIds = Array.from(
+          new Set(
+            contests.flatMap((contest) => contest.allowed_plan_ids ?? []),
+          ),
+        );
+      
+        // Skip the DB query if no contest is restricted to a plan
+        if (uniquePlanIds.length === 0) {
+          return contests.map((contest) => ({
+            ...contest,
+            allowed_plans: [],
+          }));
+        }
+      
+        const plans = await this.subscriptionService.getPlansByIds(
+          orgId,
+          uniquePlanIds,
+        );
+      
+        const planLookup = new Map<string, AllowedPlanSummary>(
+          plans.map((plan) => [
+            plan.plan_id,
+            {
+              plan_id: plan.plan_id,
+              name: plan.name,
+              is_active: plan.is_active,
+            },
+          ]),
+        );
+      
+        return contests.map((contest) => {
+          const allowedPlans: AllowedPlanSummary[] = [];
+      
+          for (const planId of contest.allowed_plan_ids ?? []) {
+            const matchedPlan = planLookup.get(planId);
+            if (matchedPlan) {
+              allowedPlans.push(matchedPlan);
+            }
+          }
+      
+          return {
+            ...contest,
+            allowed_plans: allowedPlans,
+          };
+        });
+      }
+
     async getAllContestList(
         organization: IOrganization,
         offset: number,
@@ -154,6 +218,7 @@ export class ContestsService {
         status?: ContestStatus,
     ) {
         let orgId = org_Id;
+        let studentPlanId: string | null | undefined = undefined;
         if (organization.role === UserRole.ORGANIZATION) {
             orgId = organization.org_id;
         }
@@ -179,6 +244,10 @@ export class ContestsService {
                     'Access Denied: You are not an active member of this organization and cannot view its contests.',
                 );
             }
+            studentPlanId = await this.subscriptionService.getActiveStudentPlanId(
+                organization.user_id,
+                orgId,
+              ); 
         }
 
         if (status !== undefined && !Object.values(ContestStatus).includes(status)) {
@@ -207,12 +276,14 @@ export class ContestsService {
             );
         }
 
-        return await this.contestsRepository.getAllContestList(
+        const contests =  await this.contestsRepository.getAllContestList(
             orgId,
             statusList,
             offset,
             limit,
+            studentPlanId,
         );
+        return await this.attachAllowedPlanDetails(orgId, contests);
     }
 
     async getContest(
@@ -267,16 +338,33 @@ export class ContestsService {
             );
         }
 
-        if (
-            organization.role === UserRole.STUDENT &&
-            contestDetails.status !== ContestStatus.PUBLISHED
-        ) {
-            throw new ForbiddenException(
-                'Students are not authorized to view unpublished or cancelled contests.',
-            );
+        if (organization.role === UserRole.STUDENT) {
+            if (contestDetails.status !== ContestStatus.PUBLISHED) {
+                throw new ForbiddenException(
+                    'Students are not authorized to view unpublished or cancelled contests.',
+                );
+            }
+
+            const allowedIds = contestDetails.allowed_plan_ids ?? [];
+            if (allowedIds.length > 0) {
+                const studentPlanId =
+                    await this.subscriptionService.getActiveStudentPlanId(
+                        organization.user_id,
+                        orgId,
+                    );
+
+                if (!studentPlanId || !allowedIds.includes(studentPlanId)) {
+                    throw new ForbiddenException(
+                        'Access Denied: Your current subscription plan does not include access to this contest.',
+                    );
+                }
+            }
         }
 
-        return contestDetails;
+        const [enrichedContest] = await this.attachAllowedPlanDetails(orgId, [
+            contestDetails,
+        ]);
+        return enrichedContest;
     }
     async deleteContest(organization: IOrganization, contestId: string) {
         // 1. Core tenant check

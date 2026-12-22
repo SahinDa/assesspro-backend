@@ -633,6 +633,26 @@ export class SubscriptionService {
       );
     }
   }
+  
+  async getActiveStudentPlanId(
+    userId: string,
+    orgId: string,
+  ): Promise<string | null> {
+    const subscription = await this.subscriptionrepository.findUserSubscription(
+      orgId,
+      userId,
+    );
+  
+    if (!subscription) return null;
+  
+    // Guard against expired or inactive subscriptions (adjust field names if yours differ)
+    if (subscription.status !== SubscriptionStatus.ACTIVE) return null;
+    if (subscription.end_date && new Date(subscription.end_date) < new Date()) {
+      return null;
+    }
+  
+    return subscription.plan_id ?? null;
+  }
 
   async getOrganizationUsage(
     organization: IOrganization,
