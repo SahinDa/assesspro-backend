@@ -244,7 +244,7 @@ export class ContestsService {
                     'Access Denied: You are not an active member of this organization and cannot view its contests.',
                 );
             }
-            studentPlanId = await this.subscriptionService.getPlansByIds(
+            studentPlanId = await this.subscriptionService.getActiveStudentPlanId(
                 organization.user_id,
                 orgId,
               ); 
@@ -348,7 +348,7 @@ export class ContestsService {
             const allowedIds = contestDetails.allowed_plan_ids ?? [];
             if (allowedIds.length > 0) {
                 const studentPlanId =
-                    await this.subscriptionService.getPlansByIds(
+                    await this.subscriptionService.getActiveStudentPlanId(
                         organization.user_id,
                         orgId,
                     );
