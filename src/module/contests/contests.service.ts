@@ -10,7 +10,7 @@ import { SubscriptionService } from '../subscriptions/subscription.service';
 import { CreateContestDto } from './dto/create-contest.dto'
 import { IOrganization } from 'src/interfaces/organization.interfaces';
 import { UpdateContestDto } from './dto/update-contest.dto';
-import { UserRole, ContestStatus, SubscriptionStatus,  } from 'src/config/enum';
+import { UserRole, ContestStatus, } from 'src/config/enum';
 import { Contest } from './entities/contest.entity';
 
 export interface AllowedPlanSummary {

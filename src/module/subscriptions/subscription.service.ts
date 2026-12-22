@@ -633,7 +633,7 @@ export class SubscriptionService {
       );
     }
   }
-  
+
   async getActiveStudentPlanId(
     userId: string,
     orgId: string,
@@ -642,18 +642,28 @@ export class SubscriptionService {
       orgId,
       userId,
     );
-  
+
     if (!subscription) return null;
-  
+
     // Guard against expired or inactive subscriptions (adjust field names if yours differ)
     if (subscription.status !== SubscriptionStatus.ACTIVE) return null;
     if (subscription.end_date && new Date(subscription.end_date) < new Date()) {
       return null;
     }
-  
-    return subscription.plan_id ?? null;
+
+    const orgPlans = await this.subscriptionrepository.getAllOrganizationPlan(orgId);
+    const matchedPlan = orgPlans.find(
+      (plan) => plan.name === subscription.plan_name,
+    );
+
+    return matchedPlan?.plan_id ?? null;
   }
 
+  async getPlansByIds(orgId: string, planIds: string[]) {
+    if (!planIds.length) return [];
+    return await this.subscriptionrepository.getPlansByIds(orgId, planIds);
+  }
+  
   async getOrganizationUsage(
     organization: IOrganization,
     targetId?: string,

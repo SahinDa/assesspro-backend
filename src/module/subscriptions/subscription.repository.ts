@@ -135,7 +135,7 @@ export class SubscriptionRepository {
       throw err;
     }
   }
-  
+
   async getAllOrganizationPlanIds(
     orgId: string,
     onlyActive = false,
@@ -321,4 +321,14 @@ export class SubscriptionRepository {
       .andWhere('us.user_id = :userId', { userId })
       .getOne();
   }
+
+async getPlansByIds(orgId: string, planIds: string[]) {
+  return await this.dataSource
+    .getRepository(OrganizationPlan)
+    .createQueryBuilder('plan')
+    .select(['plan.plan_id', 'plan.name', 'plan.is_active'])
+    .where('plan.organization_id = :orgId', { orgId })
+    .andWhere('plan.plan_id IN (:...planIds)', { planIds })
+    .getMany();
+}
 }
