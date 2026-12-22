@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { ContestsRepository } from './contests.repository';
 import { OrganizationsService } from 'src/module/organizations/organizations.service';
+import { SubscriptionService } from '../subscriptions/subscription.service';
 import { CreateContestDto } from './dto/create-contest.dto'
 import { IOrganization } from 'src/interfaces/organization.interfaces';
 import { UpdateContestDto } from './dto/update-contest.dto';
@@ -16,7 +17,34 @@ export class ContestsService {
     constructor(
         private readonly contestsRepository: ContestsRepository,
         private readonly organizationsService: OrganizationsService,
+        private readonly subscriptionService: SubscriptionService,
     ) { }
+
+    private async validateAllowedPlanIds(
+        orgId: string,
+        planIds: string[] | undefined,
+        onlyActive: boolean,
+    ): Promise<string[]> {
+        if (!planIds || planIds.length === 0) return [];
+
+        const uniquePlanIds = [...new Set(planIds)];
+        const validPlanIds =
+            await this.subscriptionService.getAllOrganizationPlanIds(
+                orgId,
+                onlyActive,
+            );
+
+        const validSet = new Set(validPlanIds);
+        const invalidPlanIds = uniquePlanIds.filter((id) => !validSet.has(id));
+
+        if (invalidPlanIds.length > 0) {
+            throw new BadRequestException(
+                `Invalid or unauthorized plan ID(s): ${invalidPlanIds.join(', ')}`,
+            );
+        }
+
+        return uniquePlanIds;
+    }
 
     async createContest(organization: IOrganization, input: CreateContestDto) {
         const isValidOrganization = await this.organizationsService.isValid(
@@ -40,9 +68,18 @@ export class ContestsService {
             );
         }
 
+        const allowedPlanIds = await this.validateAllowedPlanIds(
+            organization.org_id,
+            input.allowed_plan_ids,
+            true,
+        );
+
         return await this.contestsRepository.createContest(
             organization.org_id,
-            input,
+            {
+                ...input,
+                allowed_plan_ids: allowedPlanIds,
+            },
             startTime,
             endTime,
         );
@@ -89,10 +126,22 @@ export class ContestsService {
             );
         }
 
+        const allowedPlanIds =
+            input.allowed_plan_ids !== undefined
+                ? await this.validateAllowedPlanIds(
+                    organization.org_id,
+                    input.allowed_plan_ids,
+                    false,
+                )
+                : undefined;
+
         return await this.contestsRepository.updateContest(
             contestId,
             existingContest,
-            input,
+            {
+                ...input,
+                ...(allowedPlanIds !== undefined && { allowed_plan_ids: allowedPlanIds }),
+            },
             startTime,
             endTime,
         );

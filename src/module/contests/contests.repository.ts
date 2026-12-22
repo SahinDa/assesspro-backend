@@ -52,6 +52,7 @@ export class ContestsRepository {
                     set_id: savedTestSet.set_id,
                     start_time: startTime,
                     end_time: endTime,
+                    allowed_plan_ids:input.allowed_plan_ids ?? [],
                     status: ContestStatus.DRAFT,
                 });
                 const savedContest = await manager.save(contestInstance);
@@ -134,6 +135,7 @@ export class ContestsRepository {
                         start_time: startTime,
                         end_time: endTime,
                         status: input.status ?? existingContest.status,
+                        allowed_plan_ids: input.allowed_plan_ids ?? existingContest.allowed_plan_ids,
                     },
                 );
 
