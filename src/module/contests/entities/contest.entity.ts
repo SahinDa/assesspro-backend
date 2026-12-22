@@ -52,6 +52,9 @@ import {
     @Column({ type: 'smallint', default: ContestStatus.DRAFT })
     @IsEnum(ContestStatus)
     status: ContestStatus;
+
+    @Column({ type: 'uuid', array: true, default: () => "'{}'" })
+    allowed_plan_ids: string[];
   
     @CreateDateColumn({ type: 'timestamptz' })
     created_at: Date;
