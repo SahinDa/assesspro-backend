@@ -67,4 +67,9 @@ export class CreateContestDto {
   @ValidateNested({ each: true })
   @Type(() => CreateQuestionNestedDto)
   questions?: CreateQuestionNestedDto[];
+
+@IsOptional()
+@IsArray({ message: 'allowed_plan_ids must be an array of plan UUIDs.' })
+@IsUUID('4', { each: true, message: 'Each plan ID must be a valid UUID v4.' })
+allowed_plan_ids?: string[];
 }
