@@ -3,7 +3,7 @@ import { ContestsController } from './contests.controller';
 import { ContestsService } from './contests.service';
 import { ContestsRepository } from './contests.repository';
 import { OrganizationsModule } from '../organizations/organizations.module';
-import {SubscriptionModule } from './subscriptions/subscription.module'
+import {SubscriptionModule } from '../subscriptions/subscription.module'
 
 @Module({
   imports :[
