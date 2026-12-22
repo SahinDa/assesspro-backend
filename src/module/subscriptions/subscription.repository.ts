@@ -135,7 +135,28 @@ export class SubscriptionRepository {
       throw err;
     }
   }
-
+  
+  async getAllOrganizationPlanIds(
+    orgId: string,
+    onlyActive = false,
+  ): Promise<string[]> {
+    try {
+      const qb = this.datasource
+        .getRepository(OrganizationPlan)
+        .createQueryBuilder('op')
+        .select('op.plan_id', 'plan_id')
+        .where('op.organization_id = :orgId', { orgId });
+  
+      if (onlyActive) {
+        qb.andWhere('op.is_active is true');
+      }
+  
+      const rows = await qb.getRawMany<{ plan_id: string }>();
+      return rows.map((r) => r.plan_id);
+    } catch (err) {
+      throw err;
+    }
+  }
   async getOrganizationPlanById(orgId: string, planId: string) {
     try {
       return await this.datasource

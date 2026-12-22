@@ -46,7 +46,7 @@ export class SubscriptionService {
     @Inject(forwardRef(() => TestService))
     private readonly testService: TestService,
     private readonly userService: UsersService,
-  ) {}
+  ) { }
   async createPlatformPlan(
     organization: IOrganization,
     input: CreatePlatformPlanDto,
@@ -56,10 +56,10 @@ export class SubscriptionService {
         throw new ForbiddenException('Access denied');
       }
       const activePlatformCount = await this.subscriptionrepository.countActivePlatformPlans();
-      if(activePlatformCount >= PlatformPlanLimit.MAX_ACTIVE_PLANS){
+      if (activePlatformCount >= PlatformPlanLimit.MAX_ACTIVE_PLANS) {
         throw new BadRequestException(
-        `Maximum active platform plans limit (${PlatformPlanLimit.MAX_ACTIVE_PLANS}) reached`,
-       );
+          `Maximum active platform plans limit (${PlatformPlanLimit.MAX_ACTIVE_PLANS}) reached`,
+        );
       }
       return await this.subscriptionrepository.createPlatformPlan(input);
     } catch (err) {
@@ -136,14 +136,14 @@ export class SubscriptionService {
         throw new ForbiddenException('Access denied');
       }
       input.organization_id = organization.org_id;
-    const activeCount =
-      await this.subscriptionrepository.countActiveOrganizationPlans(input.organization_id);
+      const activeCount =
+        await this.subscriptionrepository.countActiveOrganizationPlans(input.organization_id);
 
-    if (activeCount >= OrganizationPlanLimit.MAX_ACTIVE_PLANS) {
-      throw new BadRequestException(
-        `Maximum active organization plans limit (${OrganizationPlanLimit.MAX_ACTIVE_PLANS}) reached`,
-      );
-    }
+      if (activeCount >= OrganizationPlanLimit.MAX_ACTIVE_PLANS) {
+        throw new BadRequestException(
+          `Maximum active organization plans limit (${OrganizationPlanLimit.MAX_ACTIVE_PLANS}) reached`,
+        );
+      }
       return await this.subscriptionrepository.createOrganizationPlan(
         organization,
         input,
@@ -152,18 +152,18 @@ export class SubscriptionService {
       throw err;
     }
   }
-  async getAllOrganizationPlan(organization: IOrganization,Id?:string) {
+  async getAllOrganizationPlan(organization: IOrganization, Id?: string) {
     try {
       const orgId =
         organization.role === UserRole.ORGANIZATION
           ? organization?.org_id
           : Id;
-      
+
       if (!orgId) {
         throw new NotFoundException('Organization id is required');
       }
-      
-     if (organization.role === UserRole.STUDENT) {
+
+      if (organization.role === UserRole.STUDENT) {
         const partOfOrganization =
           await this.organizationsservice.isValidUserOrganization(
             organization.user_id,
@@ -183,9 +183,21 @@ export class SubscriptionService {
     }
   }
 
-  async getOrganizationPlanById(organization: IOrganization, planId: string,Id?:string) {
+  async getAllOrganizationPlanIds(
+    orgId: string,
+    onlyActive = false,
+  ) {
     try {
-         const orgId =
+      return await this.subscriptionrepository.getAllOrganizationPlanIds(orgId, onlyActive);
+
+    } catch (err) {
+      throw err;
+    }
+  }
+
+  async getOrganizationPlanById(organization: IOrganization, planId: string, Id?: string) {
+    try {
+      const orgId =
         organization.role === UserRole.ORGANIZATION
           ? organization?.org_id
           : Id;
@@ -193,7 +205,7 @@ export class SubscriptionService {
       if (!orgId) {
         throw new NotFoundException('Organization id is required');
       }
-      
+
       if (organization.role === UserRole.STUDENT) {
         const partOfOrganization =
           await this.organizationsservice.isValidUserOrganization(
@@ -206,7 +218,7 @@ export class SubscriptionService {
           );
         }
       }
-      
+
       const plan = await this.subscriptionrepository.getOrganizationPlanById(
         orgId,
         planId,
@@ -641,21 +653,21 @@ export class SubscriptionService {
           limits: {
             [OrganizationSubscriptionFeatureKey.MAX_TEST_SETS]: 50,
             [OrganizationSubscriptionFeatureKey.MAX_REATTEMPTS]: 5,
-          }as Record<string, number | boolean>,
+          } as Record<string, number | boolean>,
           usage: {
             totalUniqueSetsAttempted: 1,
             reattemptsCount: 0,
           },
         };
       }
-      
-   return {
+
+      return {
         subscriptionId: "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
         planName: "Pro Tier Plan",
         status: 1, // OrgSubscriptionStatus.Active
         startDate: "2026-09-01T00:00:00.000Z",
         endDate: "2027-09-01T00:00:00.000Z",
-       limits: {
+        limits: {
           [PlatformSubscriptionFeatureKey.MAX_USERS]: 50,
           [PlatformSubscriptionFeatureKey.MAX_TESTS]: 100,
           [PlatformSubscriptionFeatureKey.MAX_SETS_PER_TEST]: 10,
@@ -664,7 +676,7 @@ export class SubscriptionService {
         usage: {
           currentTestCount: 4,
           currentUserCount: 12,
-         currentTestSetPerTest: {},
+          currentTestSetPerTest: {},
         },
       };
       /*
