@@ -23,7 +23,6 @@ import {
   PlatformSubscriptionFeatureKey,
   PlatformPlanLimit,
   OrganizationPlanLimit,
-  SubscriptionStatus,
 } from 'src/config/enum';
 import { IOrganization } from 'src/interfaces/organization.interfaces';
 import {
