@@ -323,7 +323,7 @@ export class SubscriptionRepository {
   }
 
 async getPlansByIds(orgId: string, planIds: string[]) {
-  return await this.dataSource
+  return await this.datasource
     .getRepository(OrganizationPlan)
     .createQueryBuilder('plan')
     .select(['plan.plan_id', 'plan.name', 'plan.is_active'])
