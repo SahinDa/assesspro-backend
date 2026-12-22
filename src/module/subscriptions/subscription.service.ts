@@ -646,7 +646,7 @@ export class SubscriptionService {
     if (!subscription) return null;
 
     // Guard against expired or inactive subscriptions (adjust field names if yours differ)
-    if (subscription.status !== UserSubscriptionStatus.ACTIVE) return null;
+    if (subscription.status !== UserSubscriptionStatus.Active) return null;
     if (subscription.end_date && new Date(subscription.end_date) < new Date()) {
       return null;
     }
