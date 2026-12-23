@@ -24,6 +24,7 @@ import {
   StartAttemptDto,
   SubmitTestDto,
   HistoryFilterDto,
+  StartContestAttemptDto,
 } from './dto/attempt.dto';
 import { InjectRedis } from '@nestjs-modules/ioredis'; // 1. Add this import
 import Redis from 'ioredis';
@@ -48,6 +49,15 @@ export class AttemptsController {
     @Body() input: StartAttemptDto,
   ) {
     return await this.attemptsservices.initializeAttempt(organization, input);
+  }
+
+  @Post('contest/start')
+  @Roles(UserRole.STUDENT)
+  async startContest(
+    @Organization() organization: IOrganization,
+    @Body() input: StartContestAttemptDto,
+  ) {
+    return await this.attemptsservices.initializeContest(organization, input);
   }
 
   @Post(':attemptId/save-progress')

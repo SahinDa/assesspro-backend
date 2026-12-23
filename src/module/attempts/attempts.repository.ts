@@ -1,16 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { StartAttemptDto,HistoryFilterDto } from './dto/attempt.dto';
+import { StartAttemptDto, HistoryFilterDto } from './dto/attempt.dto';
 import { DataSource } from 'typeorm';
 import { TestAttempt } from './entities/testattempt.entity';
 import { TestSet } from '../tests/entities/testset.entity';
 import { Question } from '../tests/entities/question.entity';
 import { AttemptAnswer } from './entities/attemptanswer.entity';
 import { Test } from '../tests/entities/test.entity';
-import {AttemptSortBy} from 'src/config/enum';
+import { AttemptSortBy } from 'src/config/enum';
 
 @Injectable()
 export class AttemptsRepository {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly dataSource: DataSource) { }
   async isActiveSessionRunning(userId: string, input: StartAttemptDto) {
     try {
       const testId = input.test_id;
@@ -47,6 +47,17 @@ export class AttemptsRepository {
     const repo = this.dataSource.getRepository(TestAttempt);
     const newAttempt = repo.create(attemptData);
     return await repo.save(newAttempt);
+  }
+
+  async hasAttemptedContest(
+    userId: string,
+    contestId: string
+  ) {
+    return await this.dataSource.getRepository(TestAttempt)
+      .createQueryBuilder('ta')
+      .where('ta.contest_id =:contestId', { contestId })
+      .andWhere('ta.user_id =:userId', { userId })
+      .getExists();
   }
 
   async getAttemptWithScoringRules(
@@ -126,7 +137,7 @@ export class AttemptsRepository {
         .where('ta.user_id = :userId', { userId })
         .andWhere('ta.attempt_id = :attemptId', { attemptId })
         .andWhere('ta.submitted_via IS NULL')
-        .andWhere(`ta.end_time + INTERVAL '2 minutes' > :currentTime`,{ currentTime })
+        .andWhere(`ta.end_time + INTERVAL '2 minutes' > :currentTime`, { currentTime })
         .select(['ta.end_time'])
         .getOne();
     } catch (err) {
@@ -219,48 +230,48 @@ export class AttemptsRepository {
         'aa.marks_awarded AS marks_awarded',
       ])
       .where('ta.attempt_id = :attemptId', {
-        attemptId       
+        attemptId
       })
       .orderBy('q.question_id', 'ASC')
       .getRawMany();
   }
 
   async getAttemptHistory(
-    orgId:string,
-    userId:string | null,
+    orgId: string,
+    userId: string | null,
     filter: HistoryFilterDto
   ): Promise<{ data: any[]; total: number }> {
-    
+
     let limit = filter?.limit ?? 10;
     let offset = filter?.offset ?? 0;
     const sortBy = filter?.sort_by ?? AttemptSortBy.LATEST;
 
     const baseQb = this.dataSource
-    .getRepository(TestAttempt)
-    .createQueryBuilder('ta')
-    .innerJoin('test', 't', 't.test_id = ta.test_id')
-    .innerJoin('test_set', 'ts', 'ts.set_id = ta.set_id')
-    .where('t.owner_id = :orgId', { orgId })
-    .andWhere('ta.submitted_via IS NOT NULL');
+      .getRepository(TestAttempt)
+      .createQueryBuilder('ta')
+      .innerJoin('test', 't', 't.test_id = ta.test_id')
+      .innerJoin('test_set', 'ts', 'ts.set_id = ta.set_id')
+      .where('t.owner_id = :orgId', { orgId })
+      .andWhere('ta.submitted_via IS NOT NULL');
 
-    if(filter?.test_id){
-      baseQb.andWhere('ta.test_id =:testId',{testId : filter.test_id});
+    if (filter?.test_id) {
+      baseQb.andWhere('ta.test_id =:testId', { testId: filter.test_id });
     }
 
-    if(filter?.testset_id){
-      baseQb.andWhere('ts.set_id =:testSetId',{testSetId : filter.testset_id});
+    if (filter?.testset_id) {
+      baseQb.andWhere('ts.set_id =:testSetId', { testSetId: filter.testset_id });
     }
 
-    if(userId){
+    if (userId) {
       baseQb.andWhere('ta.user_id = :userId', { userId });
     }
-  
+
     const total = await baseQb.getCount();
 
     if (total === 0) {
       return { data: [], total: 0 };
     }
-   const sortMap: Record<AttemptSortBy, { column: string; order: 'ASC' | 'DESC' }> = {
+    const sortMap: Record<AttemptSortBy, { column: string; order: 'ASC' | 'DESC' }> = {
       [AttemptSortBy.LATEST]: { column: 'ta.end_time', order: 'DESC' },
       [AttemptSortBy.OLDEST]: { column: 'ta.end_time', order: 'ASC' },
       [AttemptSortBy.TOP_SCORE]: { column: 'ta.score', order: 'DESC' },
@@ -287,7 +298,7 @@ export class AttemptsRepository {
       .offset(offset)
       .limit(limit)
       .getRawMany();
-    
+
 
     return { data, total };
   }
@@ -393,21 +404,21 @@ export class AttemptsRepository {
     }
   }
   async isValidUserAttempt(userId: string, attemptId: string): Promise<boolean> {
-  return await this.dataSource
-    .getRepository(TestAttempt)
-    .createQueryBuilder('ta')
-    .where('ta.user_id = :userId', { userId })
-    .andWhere('ta.attempt_id = :attemptId', { attemptId })
-    .getExists();
-}
-  async  isValidOrganizationAttempt(orgId:string,attemptId:string) : Promise<boolean> {
-  return  await this.dataSource
-        .getRepository(TestAttempt)
-        .createQueryBuilder('attempt')
-        .innerJoin(Test, 'test', 'test.test_id = attempt.test_id')
-        .where('attempt.attempt_id =:attemptId',{attemptId})
-        .andWhere('test.owner_id =:orgId',{orgId})
-        .getExists();
-  
-}
+    return await this.dataSource
+      .getRepository(TestAttempt)
+      .createQueryBuilder('ta')
+      .where('ta.user_id = :userId', { userId })
+      .andWhere('ta.attempt_id = :attemptId', { attemptId })
+      .getExists();
+  }
+  async isValidOrganizationAttempt(orgId: string, attemptId: string): Promise<boolean> {
+    return await this.dataSource
+      .getRepository(TestAttempt)
+      .createQueryBuilder('attempt')
+      .innerJoin(Test, 'test', 'test.test_id = attempt.test_id')
+      .where('attempt.attempt_id =:attemptId', { attemptId })
+      .andWhere('test.owner_id =:orgId', { orgId })
+      .getExists();
+
+  }
 }

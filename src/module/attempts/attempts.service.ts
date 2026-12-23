@@ -13,6 +13,7 @@ import {
   StartAttemptDto,
   SubmitTestDto,
   HistoryFilterDto,
+  StartContestAttemptDto,
 } from './dto/attempt.dto';
 import { TestSetService } from '../tests/services/testset.service';
 import {
@@ -156,6 +157,112 @@ export class AttemptsService {
       throw err;
     }
   }
+
+  async initializeContest(
+    organization: IOrganization,
+    input: StartContestAttemptDto,
+  ) {
+    const userId = organization.user_id;
+  
+    // 1. Verify student belongs to the organization
+    const isValidRelation =
+      await this.organizationsservice.isValidUserOrganizationRelation(
+        userId,
+        input.orgId,
+      );
+    if (!isValidRelation) {
+      throw new ForbiddenException(
+        'You are not authorized to participate in contests under this organization.',
+      );
+    }
+  
+    // 2. Fetch contest details (canViewAnswers = false for students)
+    const contestDetails = await this.contestsRepository.getContestDetails(
+      input.contest_id,
+      false,
+    );
+    if (!contestDetails) {
+      throw new NotFoundException(
+        `Contest not found matching ID: ${input.contest_id}`,
+      );
+    }
+  
+    if (contestDetails.organization_id !== input.orgId) {
+      throw new ForbiddenException(
+        'This contest does not belong to the specified organization.',
+      );
+    }
+  
+    if (contestDetails.status !== ContestStatus.PUBLISHED) {
+      throw new ForbiddenException(
+        'This contest is not published or has been cancelled.',
+      );
+    }
+  
+    // 3. Verify plan eligibility if gated
+    const allowedIds = contestDetails.allowed_plan_ids ?? [];
+    if (allowedIds.length > 0) {
+      const studentPlanId =
+        await this.subscriptionservice.getActiveStudentPlanId(
+          userId,
+          input.orgId,
+        );
+      if (!studentPlanId || !allowedIds.includes(studentPlanId)) {
+        throw new ForbiddenException(
+          'Your current subscription plan does not include access to this contest.',
+        );
+      }
+    }
+  
+    // 4. Verify contest time window
+    const now = new Date();
+    const contestStart = new Date(contestDetails.start_time);
+    const contestEnd = new Date(contestDetails.end_time);
+  
+    if (now < contestStart) {
+      throw new ForbiddenException('This contest has not started yet.');
+    }
+    if (now >= contestEnd) {
+      throw new ForbiddenException('This contest has already ended.');
+    }
+  
+    // 5. Enforce single attempt per student per contest
+    const alreadyAttempted = await this.attemptsrepository.hasAttemptedContest(
+      userId,
+      input.contest_id,
+    );
+    
+    if (alreadyAttempted) {
+      throw new ConflictException('You have already attempted this contest.');
+    }
+  
+    // 6. Cap attempt end_time at contest.end_time
+    const timerMinutes = contestDetails.set.timer_minutes;
+    const rawEndTime = new Date(now.getTime() + timerMinutes * 60 * 1000);
+    const endTime = rawEndTime < contestEnd ? rawEndTime : contestEnd;
+  
+    // 7. Create attempt row (test_id = null, contest_id set)
+    const savedAttempt = await this.attemptsrepository.createNewAttempt({
+      user_id: userId,
+      test_id: null,
+      contest_id: contestDetails.contest_id,
+      set_id: contestDetails.set_id,
+      start_time: now,
+      end_time: endTime,
+      attempt_number: 1,
+      score: 0.0,
+    });
+  
+    return {
+      attempt_id: savedAttempt.attempt_id,
+      start_time: savedAttempt.start_time,
+      end_time: savedAttempt.end_time,
+      timer_minutes: timerMinutes,
+      contestDetails,
+      message: 'Contest attempt initialized successfully.',
+    };
+  }
+
 
   async saveProgressToCache(
     userId: string,
