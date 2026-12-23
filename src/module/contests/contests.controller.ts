@@ -57,7 +57,8 @@ export class ContestsController {
         @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number = 10,
         @Query('orgId', new ParseUUIDPipe({ version: '4', optional: true }))
         orgId?: string,
-        @Query('status') status?: ContestStatus,
+        @Query('status', new ParseIntPipe({ optional: true }))
+        status?: ContestStatus,
     ) {
         return await this.contestsService.getAllContestList(
             organization,
