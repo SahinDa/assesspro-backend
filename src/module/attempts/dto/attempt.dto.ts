@@ -27,6 +27,16 @@ export class StartAttemptDto {
   orgId: string;
 }
 
+export class StartContestAttemptDto {
+  @IsUUID()
+  @IsNotEmpty()
+  contest_id: string;
+
+  @IsUUID()
+  @IsNotEmpty()
+  orgId: string;
+}
+
 export class SingleAnswerDto {
   @IsUUID()
   question_id: string;
