@@ -20,6 +20,7 @@ import { RoleGuard } from './guards/role.guard';
 import { RedisModule } from '@nestjs-modules/ioredis';
 import { ViolationsModule } from './module/attempts/violations/violations.module';
 import { MailModule } from './module/mail/mail.module';
+import { ContestsModule } from './module/contests/contests.module'
 @Module({
   imports: [
     // 1. Load the .env file globally
@@ -73,6 +74,7 @@ import { MailModule } from './module/mail/mail.module';
     UserModule,
     ViolationsModule,
     MailModule,
+    ContestsModule,
   ],
   controllers: [AppController],
   providers: [
