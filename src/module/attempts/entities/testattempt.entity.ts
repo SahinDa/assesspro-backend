@@ -10,6 +10,7 @@ import {
 @Entity('test_attempts')
 @Index(['user_id']) // fast queries by student
 @Index(['test_id']) // fast queries for leaderboard
+@Index(['contest_id']) // fast queries for contest 
 export class TestAttempt {
   @PrimaryGeneratedColumn('uuid')
   attempt_id: string;
@@ -17,8 +18,11 @@ export class TestAttempt {
   @Column('uuid')
   user_id: string;
 
-  @Column('uuid')
-  test_id: string;
+  @Column({ type: 'uuid', nullable: true })
+  test_id: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  contest_id: string | null;
 
   @Column('uuid')
   set_id: string;
