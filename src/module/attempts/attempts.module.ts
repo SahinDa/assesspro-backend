@@ -11,6 +11,7 @@ import { ViolationsModule } from './violations/violations.module';
 import { AttemptsCronService } from './attempts.cron.service';
 import { SubscriptionModule } from '../subscriptions/subscription.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
+import { ContestsModule } from '../contests/contests.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { OrganizationsModule } from '../organizations/organizations.module';
     ViolationsModule,
     SubscriptionModule,
     OrganizationsModule,
+    ContestsModule,
   ],
   controllers: [AttemptsController],
   providers: [AttemptsService, AttemptsRepository, AttemptsCronService],

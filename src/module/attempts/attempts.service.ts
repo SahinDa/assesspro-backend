@@ -30,6 +30,7 @@ import { ViolationsService } from './violations/violations.service';
 import { SubscriptionService } from '../subscriptions/subscription.service';
 import { IOrganization } from 'src/interfaces/organization.interfaces';
 import { OrganizationsService } from '../organizations/organizations.service';
+import { ContestsService } from '../contests/contests.service';
 
 @Injectable()
 export class AttemptsService {
@@ -40,6 +41,7 @@ export class AttemptsService {
     @InjectRedis() private readonly redis: Redis,
     private readonly subscriptionservice: SubscriptionService,
     private readonly organizationsservice: OrganizationsService,
+    private readonly contestsService : ContestsService,
   ) {}
   async initializeAttempt(organization: IOrganization, input: StartAttemptDto) {
     try {
@@ -162,59 +164,18 @@ export class AttemptsService {
     organization: IOrganization,
     input: StartContestAttemptDto,
   ) {
+
     const userId = organization.user_id;
-  
-    // 1. Verify student belongs to the organization
-    const isValidRelation =
-      await this.organizationsservice.isValidUserOrganizationRelation(
-        userId,
-        input.orgId,
-      );
-    if (!isValidRelation) {
-      throw new ForbiddenException(
-        'You are not authorized to participate in contests under this organization.',
-      );
-    }
-  
-    // 2. Fetch contest details (canViewAnswers = false for students)
-    const contestDetails = await this.contestsRepository.getContestDetails(
+
+    // Reuses org validation, membership check, PUBLISHED status,
+    // allowed_plan_ids check, start_time check, and strips correct answers
+    const contestDetails = await this.contestsService.getContest(
+      organization,
       input.contest_id,
-      false,
+      input.orgId,
     );
-    if (!contestDetails) {
-      throw new NotFoundException(
-        `Contest not found matching ID: ${input.contest_id}`,
-      );
-    }
   
-    if (contestDetails.organization_id !== input.orgId) {
-      throw new ForbiddenException(
-        'This contest does not belong to the specified organization.',
-      );
-    }
-  
-    if (contestDetails.status !== ContestStatus.PUBLISHED) {
-      throw new ForbiddenException(
-        'This contest is not published or has been cancelled.',
-      );
-    }
-  
-    // 3. Verify plan eligibility if gated
-    const allowedIds = contestDetails.allowed_plan_ids ?? [];
-    if (allowedIds.length > 0) {
-      const studentPlanId =
-        await this.subscriptionservice.getActiveStudentPlanId(
-          userId,
-          input.orgId,
-        );
-      if (!studentPlanId || !allowedIds.includes(studentPlanId)) {
-        throw new ForbiddenException(
-          'Your current subscription plan does not include access to this contest.',
-        );
-      }
-    }
-  
-    // 4. Verify contest time window
+    //  Verify contest time window
     const now = new Date();
     const contestStart = new Date(contestDetails.start_time);
     const contestEnd = new Date(contestDetails.end_time);
@@ -226,7 +187,7 @@ export class AttemptsService {
       throw new ForbiddenException('This contest has already ended.');
     }
   
-    // 5. Enforce single attempt per student per contest
+    // Enforce single attempt per student per contest
     const alreadyAttempted = await this.attemptsrepository.hasAttemptedContest(
       userId,
       input.contest_id,
@@ -236,12 +197,12 @@ export class AttemptsService {
       throw new ConflictException('You have already attempted this contest.');
     }
   
-    // 6. Cap attempt end_time at contest.end_time
+    //  Cap attempt end_time at contest.end_time
     const timerMinutes = contestDetails.set.timer_minutes;
     const rawEndTime = new Date(now.getTime() + timerMinutes * 60 * 1000);
     const endTime = rawEndTime < contestEnd ? rawEndTime : contestEnd;
   
-    // 7. Create attempt row (test_id = null, contest_id set)
+    // Create attempt row (test_id = null, contest_id set)
     const savedAttempt = await this.attemptsrepository.createNewAttempt({
       user_id: userId,
       test_id: null,
