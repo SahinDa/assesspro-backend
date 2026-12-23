@@ -359,6 +359,12 @@ export class ContestsService {
                     );
                 }
             }
+
+            if (new Date() < new Date(contestDetails.start_time)) {
+                throw new ForbiddenException(
+                    'This contest has not started yet. Please check back when it goes live.',
+                );
+            }
         }
 
         const [enrichedContest] = await this.attachAllowedPlanDetails(orgId, [
