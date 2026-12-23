@@ -48,7 +48,7 @@ export interface LiveContestBanner {
   
   export interface RecentResultSummary {
     attemptId: string;
-    testId?: string;
+    testId?:string | null;
     testTitle?: string;
     setId?: string;
     setName: string;
