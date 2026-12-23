@@ -15,6 +15,6 @@ import { Contest } from './entities/contest.entity';
   ],
   controllers: [ContestsController],
   providers: [ContestsService, ContestsRepository],
-  exports:[],
+  exports:[ContestsService],
 })
 export class ContestsModule {}
