@@ -313,3 +313,8 @@ export enum ContestStatus {
   PUBLISHED = 1, // Visible to students; time decides UPCOMING / LIVE / ENDED
   CANCELLED = 2, // Manually called off by the org
 }
+
+export enum AttemptType {
+  MOCK = 1,
+  CONTEST = 2,
+}
