@@ -6,7 +6,7 @@ import { TestSet } from '../tests/entities/testset.entity';
 import { Question } from '../tests/entities/question.entity';
 import { AttemptAnswer } from './entities/attemptanswer.entity';
 import { Test } from '../tests/entities/test.entity';
-import { AttemptSortBy } from 'src/config/enum';
+import { AttemptSortBy, AttemptType } from 'src/config/enum';
 
 @Injectable()
 export class AttemptsRepository {
@@ -198,7 +198,7 @@ export class AttemptsRepository {
     return await this.dataSource
       .getRepository(TestAttempt)
       .createQueryBuilder('ta')
-      .innerJoin('test', 't', 't.test_id = ta.test_id')
+      .leftJoin('test', 't', 't.test_id = ta.test_id')
       .innerJoin('test_set', 'ts', 'ts.set_id = ta.set_id')
       .innerJoin('question', 'q', 'q.set_id = ta.set_id')
       .leftJoin(
@@ -208,6 +208,7 @@ export class AttemptsRepository {
       )
       .select([
         'ta.test_id AS test_id',
+        'ta.contest_id AS contest_id',
         't.name AS test_name',
         'ta.set_id AS set_id',
         'ts.name AS set_name',
