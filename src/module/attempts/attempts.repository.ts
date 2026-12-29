@@ -262,8 +262,10 @@ export class AttemptsRepository {
         .andWhere('c.organization_id = :orgId', { orgId });
     } else {
      baseQb
-        .andWhere('ta.test_id = :testId', { testId: filter.test_id })
-        .andWhere('t.owner_id = :orgId', { orgId });
+        baseQb.andWhere('t.owner_id = :orgId', { orgId });
+      if (filter?.test_id) {
+        baseQb.andWhere('ta.test_id = :testId', { testId: filter.test_id });
+      }
      }
 
     if (filter?.testset_id) {
