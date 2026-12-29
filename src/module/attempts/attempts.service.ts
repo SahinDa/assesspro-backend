@@ -768,14 +768,6 @@ export class AttemptsService {
       if(!orgId){
         throw new NotFoundException('Organization id is required');
       }
-
-      if (filter?.type === AttemptType.CONTEST) {
-        if (!filter.contest_id) {
-          throw new BadRequestException(
-            'contest_id is required for contest history.',
-          );
-        }
-      } 
       
       const { data, total } =
         await this.attemptsrepository.getAttemptHistory(
