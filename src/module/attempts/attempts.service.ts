@@ -775,9 +775,7 @@ export class AttemptsService {
             'contest_id is required for contest history.',
           );
         }
-      } else if (!filter?.test_id) {
-        throw new BadRequestException('test_id is required for test history.');
-      }
+      } 
       
       const { data, total } =
         await this.attemptsrepository.getAttemptHistory(
