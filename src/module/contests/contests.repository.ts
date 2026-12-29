@@ -184,7 +184,8 @@ export class ContestsRepository {
                     'testset.negative_score_value',
                 ])
                 .where('contest.organization_id = :orgId', { orgId })
-                .andWhere('contest.status IN (:...statusList)', { statusList });
+                .andWhere('contest.status IN (:...statusList)', { statusList })
+                .andWhere('contest.end_time >= :now', { now: new Date() });
 
             if (studentPlanId === null) {
                 qb.andWhere('CARDINALITY(contest.allowed_plan_ids) = 0');
