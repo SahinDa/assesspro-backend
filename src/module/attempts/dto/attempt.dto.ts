@@ -11,7 +11,7 @@ import {
   IsInt,
   Min,
 } from 'class-validator';
-import { AnswerOption, SubmissionType, ViolationType, AttemptSortBy} from 'src/config/enum';
+import { AnswerOption, SubmissionType, ViolationType, AttemptSortBy, AttemptType,} from 'src/config/enum';
 
 export class StartAttemptDto {
   @IsUUID()
@@ -84,8 +84,17 @@ export class ReportViolationDto {
 }
 export class HistoryFilterDto {
   @IsOptional()
+  @Type(() => Number)
+  @IsEnum(AttemptType)
+  type?: AttemptType = AttemptType.MOCK;
+  
+  @IsOptional()
   @IsUUID()
   test_id?: string;
+
+  @IsOptional()
+  @IsUUID()
+  contest_id?: string;
 
   @IsOptional()
   @IsUUID()
