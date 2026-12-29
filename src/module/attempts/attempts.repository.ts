@@ -245,18 +245,25 @@ export class AttemptsRepository {
     let limit = filter?.limit ?? 10;
     let offset = filter?.offset ?? 0;
     const sortBy = filter?.sort_by ?? AttemptSortBy.LATEST;
+    const isContest = filter?.type === AttemptType.CONTEST;
 
     const baseQb = this.dataSource
       .getRepository(TestAttempt)
       .createQueryBuilder('ta')
-      .innerJoin('test', 't', 't.test_id = ta.test_id')
+      .leftJoin('test', 't', 't.test_id = ta.test_id')
+      .leftJoin('contest', 'c', 'c.contest_id = ta.contest_id')
       .innerJoin('test_set', 'ts', 'ts.set_id = ta.set_id')
-      .where('t.owner_id = :orgId', { orgId })
-      .andWhere('ta.submitted_via IS NOT NULL');
+      .where('ta.submitted_via IS NOT NULL');
 
-    if (filter?.test_id) {
-      baseQb.andWhere('ta.test_id =:testId', { testId: filter.test_id });
-    }
+    if (isContest) {
+     baseQb
+        .andWhere('ta.contest_id = :contestId', { contestId: filter.contest_id })
+        .andWhere('c.organization_id = :orgId', { orgId });
+    } else {
+     baseQb
+        .andWhere('ta.test_id = :testId', { testId: filter.test_id })
+        .andWhere('t.owner_id = :orgId', { orgId });
+     }
 
     if (filter?.testset_id) {
       baseQb.andWhere('ts.set_id =:testSetId', { testSetId: filter.testset_id });
@@ -285,6 +292,7 @@ export class AttemptsRepository {
         'ta.user_id AS user_id',
         "CONCAT_WS(' ', u.firstname, u.lastname) AS student_name",
         'ta.test_id AS test_id',
+        'ta.contest_id AS contest_id',
         't.name AS test_name',
         'ta.set_id AS set_id',
         'ts.name AS set_name',
