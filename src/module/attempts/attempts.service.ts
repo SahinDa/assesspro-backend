@@ -23,6 +23,7 @@ import {
   SubmissionType,
   ViolationType,
    UserRole,
+  AttemptType,
 } from 'src/config/enum';
 import { InjectRedis } from '@nestjs-modules/ioredis';
 import Redis from 'ioredis';
@@ -765,6 +766,16 @@ export class AttemptsService {
       }
       if(!orgId){
         throw new NotFoundException('Organization id is required');
+      }
+
+      if (filter?.type === AttemptType.CONTEST) {
+        if (!filter.contest_id) {
+          throw new BadRequestException(
+            'contest_id is required for contest history.',
+          );
+        }
+      } else if (!filter?.test_id) {
+        throw new BadRequestException('test_id is required for test history.');
       }
       
       const { data, total } =
