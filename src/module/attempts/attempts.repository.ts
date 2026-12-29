@@ -257,11 +257,12 @@ export class AttemptsRepository {
       .where('ta.submitted_via IS NOT NULL');
 
     if (isContest) {
-     baseQb
-        .andWhere('ta.contest_id = :contestId', { contestId: filter.contest_id })
-        .andWhere('c.organization_id = :orgId', { orgId });
+     baseQb.andWhere('c.organization_id = :orgId', { orgId });
+       if(filter?.contest_id){
+        baseQb.andWhere('ta.contest_id = :contestId', { contestId: filter.contest_id });
+       }
+        
     } else {
-     baseQb
         baseQb.andWhere('t.owner_id = :orgId', { orgId });
       if (filter?.test_id) {
         baseQb.andWhere('ta.test_id = :testId', { testId: filter.test_id });
